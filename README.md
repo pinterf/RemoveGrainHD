@@ -32,6 +32,17 @@ cmake --build build\mingw
 
 For Clang add `-DCMAKE_CXX_COMPILER=clang++`. Output: `build\mingw\RemoveGrainHD\RemoveGrainHD.dll`
 
+## Windows on ARM64
+
+Cross-compiled on x64 with [llvm-mingw](https://github.com/mstorsjo/llvm-mingw/releases) (UCRT), CMake and Ninja:
+
+```
+set LLVM_MINGW_ROOT=<llvm-mingw folder>
+build_arm64_mingw.bat
+```
+
+Output: `out\ARM64\llvm-mingw\RemoveGrainHD.dll`
+
 ## Linux
 
 ```
