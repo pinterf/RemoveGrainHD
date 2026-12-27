@@ -1,26 +1,168 @@
 # RemoveGrainHD
 
-A collection of  Avisynth denoising filters by Rainer Wittmann
+A collection of denoising filters for AviSynth+ (and classic AviSynth 2.6) by Rainer Wittmann (Kassandro): the median
+type modes of RemoveGrain and Repair for boxes of any size, not only 3x3.
 
-Port of classic RemoveGrainHD 0.5 to Avisynth v2.6 interface (x86/x64)
+* Formats: all planar ones, 8-16 bit integer and 32 bit float
+* Builds: Windows x86, x64 and ARM64 (`RemoveGrainHD.dll`), Linux x86-64 and aarch64 (`libremovegrainhd.so`),
+  macOS arm64 and x86-64 (`libremovegrainhd.dylib`; built, but not tested on a Mac)
+* License: GPL v2 or later
 
-Note: Previous v0.5 DLL version named RemoveGraindHDS.dll must be deleted to avoid collision
-
+Source: https://github.com/pinterf/RemoveGrainHD
 Avisynth wiki: http://avisynth.nl/index.php/RemoveGrainHD
 Forum: https://forum.doom9.org/showthread.php?t=129539
 
-Build instructions
-==================
-## Visual Studio 2026
+The full documentation, with examples, measurements and the change log, is
+[RemoveGrainHD.htm](RemoveGrainHD/documentation/RemoveGrainHD.htm). This page is a short reference.
+
+Note: the DLL of the old v0.5, `RemoveGrainHDS.dll`, must be deleted to avoid a collision.
+
+## Contents
+
+- [Formats](#formats)
+- [Functions](#functions)
+- [Common parameters](#common-parameters)
+- [The default ranks](#the-default-ranks)
+- [The same with other plugins](#the-same-with-other-plugins)
+- [CPU support, the opt parameter](#cpu-support-the-opt-parameter)
+- [Building](#building)
+
+## Formats
+
+* Y, YUV (any chroma subsampling), planar RGB, with or without alpha; 8, 10, 12, 14, 16 bit integer, 32 bit float.
+* The alpha plane is copied.
+* YUY2 and packed RGB (RGB24, RGB32, ...) give an error. Convert them first, e.g. `ConvertToYV16()` or
+  `ConvertToPlanarRGB()`. 16 bit float is not supported.
+
+## Functions
+
+"Box" is the rectangle around the pixel, (2\*radius + 1) x (2\*yradius + 1) pixels. The pixel itself belongs to it.
+
+| function | what it does |
+|---|---|
+| `Quantile` | Replaces the pixel by the `rank`-th smallest one of the box. Default: the median. |
+| `RemoveGrainHD` | Limits the pixel between the `rank`-th smallest and the `urank`-th largest one of the box. |
+| `TemporalRemoveGrainHD` | As `RemoveGrainHD`, with the boxes of the previous, the current and the next frame together. |
+| `SmartMedian` | About the median of the `pixels` values of the box which are nearest to the pixel. |
+| `SmartMedian2` | As `SmartMedian`, with the boxes of two clips together. |
+| `TemporalSmartMedian` | As `SmartMedian`, with the boxes of the previous, the current and the next frame together. |
+| `RankRepair` | Limits the pixel of the first clip: its rank in the box may not be farther from the middle than the rank of the pixel of the second clip. |
+
+```
+Quantile(clip, int "radius", int "rank",
+  int "radius_y", int "yradius_y", int "rank_y", int "radius_u", int "yradius_u", int "rank_u",
+  int "radius_v", int "yradius_v", int "rank_v", bool "planar", int "opt")
+
+RemoveGrainHD(clip, clip "repair", int "radius", int "rank",
+  int "radius_y", int "yradius_y", int "rank_y", int "urank_y",
+  int "radius_u", int "yradius_u", int "rank_u", int "urank_u",
+  int "radius_v", int "yradius_v", int "rank_v", int "urank_v", bool "planar", int "opt")
+
+TemporalRemoveGrainHD(clip, clip "repair", int "radius", int "rank",
+  int "radius_y", int "yradius_y", int "rank_y", int "urank_y",
+  int "radius_u", int "yradius_u", int "rank_u", int "urank_u",
+  int "radius_v", int "yradius_v", int "rank_v", int "urank_v", int "weight", bool "planar")
+
+SmartMedian(clip, int "radius", int "pixels",
+  int "radius_y", int "yradius_y", int "pixels_y", int "radius_u", int "yradius_u", int "pixels_u",
+  int "radius_v", int "yradius_v", int "pixels_v", bool "planar")
+
+SmartMedian2(clip, clip, int "radius", int "pixels",
+  int "radius_y", int "yradius_y", int "pixels_y", int "radius_u", int "yradius_u", int "pixels_u",
+  int "radius_v", int "yradius_v", int "pixels_v", int "weight", bool "planar")
+
+TemporalSmartMedian(clip, int "radius", int "pixels",
+  int "radius_y", int "yradius_y", int "pixels_y", int "radius_u", int "yradius_u", int "pixels_u",
+  int "radius_v", int "yradius_v", int "pixels_v", int "weight", bool "planar")
+
+RankRepair(clip, clip, int "radius", int "radius_y", int "yradius_y", int "radius_u", int "yradius_u",
+  int "radius_v", int "yradius_v", bool "restore_chroma", bool "planar")
+```
+
+## Common parameters
+
+* `radius` (default 2): the radius of the box, for all planes. `radius_y`, `radius_u`, `radius_v`: for one plane.
+  For RGB clips `_y` is G, `_u` is B, `_v` is R.
+* `yradius_y`, `yradius_u`, `yradius_v` (default: the horizontal radius of the plane): the vertical radius.
+* Radius 0: the plane is copied. A negative radius: `RemoveGrainHD` and `TemporalRemoveGrainHD` copy the plane as well,
+  the others do not process it, its content is undefined.
+* `rank`, `pixels`, and with `_y`, `_u`, `_v` for one plane: see below. `urank_y`, `urank_u`, `urank_v`
+  (default: the rank of the plane): the upper limit. Rank 1 is the minimum, or the maximum in case of `urank`.
+* `repair`: the pixels of this clip are limited, with the boxes of the first clip. Default: the first clip itself.
+* `weight` (default 1, 0 to 100): how many times the pixels of the current frame (`SmartMedian2`: the first clip) are
+  counted.
+* `restore_chroma` (default false): U and V are copied from the second clip.
+* `planar`: dummy, exists for compatibility reasons.
+* Near the borders the box is cut off at the edge of the plane, the ranks are reduced with its size.
+* The temporal filters do not change the first and the last frame.
+
+## The default ranks
+
+| filter | default |
+|---|---|
+| `Quantile` | the median of the box |
+| `RemoveGrainHD` | 2\*r + 1, r is the smaller one of the two radii |
+| `TemporalRemoveGrainHD` | (2 + weight) \* (2\*r + 1) |
+| `SmartMedian` | 2 \* (2\*r + 1) |
+| `SmartMedian2` | (1 + weight) \* 2 \* (2\*r + 1) |
+| `TemporalSmartMedian` | (2 + weight) \* 2 \* (2\*r + 1) |
+
+A higher rank is stronger, up to the median. A larger radius with the same rank is weaker. `RemoveGrainHD` removes a spot
+from a flat background if the spot has fewer pixels than the rank: with the default ranks 2x2 spots at radius 2 to 4,
+3x3 spots only from radius 5 on. For larger grain, e.g. in film scans, give a higher rank.
+
+## The same with other plugins
+
+| here | elsewhere |
+|---|---|
+| `RemoveGrainHD(radius=1, rank=2, 3, 4, 5)` | RgTools `RemoveGrain(mode=1, 2, 3, 4)` |
+| `RemoveGrainHD(a, repair=b, radius=1, rank=1, 2, 3, 4)` | RgTools `Repair(b, a, mode=1, 2, 3, 4)` |
+| `Quantile(radius=1)` | RgTools `RemoveGrain(mode=4)` |
+| `Quantile(radius=n)` | MedianBlur2 `MedianBlur(n, n, n)` |
+
+The RgTools filters differ at the border pixels, which they copy, and they are faster.
+
+## CPU support, the opt parameter
+
+`Quantile` and `RemoveGrainHD` have SIMD versions up to radius 6, for all bit depths. Larger boxes, the borders and the
+other filters use C code. All versions give the same result.
+
+| opt | x86, x64 | aarch64 |
+|---|---|---|
+| 0 | automatic (default) | automatic (default) |
+| 1 | C | C |
+| 2, 3, 4 | SSE2 | NEON |
+| 5 | AVX2 | NEON |
+| 6 | AVX-512 (x64 only; F, CD, BW, DQ, VL) | NEON |
+
+If the processor does not have the requested one, the best one below it is used. The numbers are the ones of MaskTools2
+and `Expr` (`RemoveGrain` of RgTools differs: 4 is AVX2).
+
+Frames per second, one 1920x1080 plane, 8 bit, one thread; i7-11700 and Raspberry Pi 5 (NEON):
+
+| | AVX2 | AVX-512 | NEON |
+|---|---|---|---|
+| `Quantile(radius=1)` | 1175 | 1510 | 318 |
+| `Quantile(radius=2)` | 336 | 434 | 97 |
+| `Quantile(radius=3)` | 118 | 160 | 34 |
+| `RemoveGrainHD(radius=1)` | 930 | 1128 | 248 |
+| `RemoveGrainHD(radius=2)` | 278 | 331 | 85 |
+| `RemoveGrainHD(radius=3)` | 138 | 192 | 43 |
+
+16 bit takes about 2 times as long, 32 bit float 4 to 5 times.
+
+## Building
+
+### Visual Studio 2026
 
 Open `RemoveGrainHD.slnx`. Configurations, for Win32 and x64:
 
 * `Release`: MSVC, v145 toolset
-* `Rel_Clang`: LLVM (ClangCL), the component "C++ Clang tools for Windows" is needed
+* `Rel_Clang`: LLVM (ClangCL), the component "C++ Clang tools for Windows" is needed. The released DLLs are this one.
 
 Output: `Build\<platform>\<configuration>\RemoveGrainHD.dll`
 
-## Windows GCC or Clang
+### Windows GCC or Clang
 
 MinGW installed by MSYS2 (e.g. `C:\msys64\mingw64\bin` on the PATH), CMake and Ninja.
 From the project root:
@@ -32,7 +174,7 @@ cmake --build build\mingw
 
 For Clang add `-DCMAKE_CXX_COMPILER=clang++`. Output: `build\mingw\RemoveGrainHD\RemoveGrainHD.dll`
 
-## Windows on ARM64
+### Windows on ARM64
 
 Cross-compiled on x64 with [llvm-mingw](https://github.com/mstorsjo/llvm-mingw/releases) (UCRT), CMake and Ninja:
 
@@ -43,7 +185,7 @@ build_arm64_mingw.bat
 
 Output: `out\ARM64\llvm-mingw\RemoveGrainHD.dll`
 
-## Linux
+### Linux, macOS
 
 ```
 git clone https://github.com/pinterf/RemoveGrainHD
@@ -52,7 +194,7 @@ cmake -B build -S .
 cmake --build build
 ```
 
-Output: `build/RemoveGrainHD/libremovegrainhd.so`. Install and uninstall:
+Output: `build/RemoveGrainHD/libremovegrainhd.so` (macOS: `.dylib`). Install (to `<libdir>/avisynth`) and uninstall:
 
 ```
 sudo cmake --install build
@@ -63,12 +205,28 @@ Useful hints:
 
 * build after clean: `cmake --build build --clean-first`
 * `ENABLE_INTEL_SIMD` (x86) and `ENABLE_NEON_SIMD` (ARM64) are set automatically from the target processor.
-  They have no effect yet, the plugin has only C code.
+  With `-DENABLE_INTEL_SIMD=OFF` or `-DENABLE_NEON_SIMD=OFF` a plain C build is made.
+* macOS: one architecture per build. `-DCMAKE_OSX_ARCHITECTURES=x86_64` on Apple silicon makes the Intel version, `lipo`
+  can join the two.
 
-## Core test
+### macOS, cross-compiled on Windows
 
-`tests/core_test.cpp` runs the filter cores without AviSynth and compares them to a simple reference. The printed
-hashes must be the same on every platform.
+`build_macos.bat` builds the arm64 (macOS 11.0 or later) and the x86_64 (macOS 10.15 or later) version with the clang of
+llvm-mingw, lld as `ld64.lld` and Apple's `MacOSX.sdk`, and joins them. The setup is the one of the AviSynth+ macOS build
+(AviSynth+ documentation: contributing/cross_macos.rst). Settings: `LLVM_MINGW_ROOT`, `MACOS_SDK`, `MACOS_LD`.
+Ninja and Python are needed. The SDK prints the warning "no longer supported by libc++" for macOS 10.15, it is harmless.
+
+Output: `out\macOS\universal\libremovegrainhd.dylib`
+
+### Release
+
+`build_release.bat`: the ClangCL, the ARM64 and the macOS builds and the documentation into `build\release\<version>\`
+and a .7z archive.
+
+### Core test
+
+`tests/core_test.cpp` runs the filter cores without AviSynth, compares them to a simple reference, and every SIMD version of
+the processor to C. The printed hashes must be the same on every platform.
 
 ```
 cmake -B build -S . -DRGHD_BUILD_TESTS=ON
