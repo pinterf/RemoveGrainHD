@@ -1,6 +1,6 @@
 // RemoveGrainHD core test: the filter cores without a host (no AviSynth).
 //
-// Every core on random planes from 1x1 pixel, also smaller than the window, compared to a simple reference which
+// Every core on random planes (8, 10, 16 bits, 32 bit float) from 1x1 pixel, also smaller than the window, compared to a simple reference which
 // sorts the values of each window. The planes are allocated exactly (no padding after the last row), so an
 // AddressSanitizer build finds reads and writes outside the frame.
 // The hash of all outputs is printed: it must be the same on every platform.
@@ -10,9 +10,12 @@
 #include "rghd_core.h"
 
 #include <algorithm>
+#include <array>
 #include <cinttypes>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <iterator>
 #include <memory>
 #include <random>
 #include <vector>
@@ -26,28 +29,60 @@ std::mt19937 rng(12345); // its sequence is given by the standard; the distribut
 int random_int(int min, int max) { return min + (int)(rng() % (uint32_t)(max - min + 1)); }
 
 struct Plane {
-  int width, height, pitch;
+  int width, height, bits, sample_size, pitch;
   std::unique_ptr<uint8_t[]> data;
 
-  Plane(int w, int h) : width(w), height(h), pitch(w + random_int(0, 5)),
-    data(new uint8_t[(size_t)pitch * (h - 1) + w]) {}
+  Plane(int w, int h, int _bits) : width(w), height(h), bits(_bits), sample_size(bits == 8 ? 1 : bits <= 16 ? 2 : 4),
+    pitch((w + random_int(0, 5)) * sample_size), data(new uint8_t[(size_t)pitch * (h - 1) + (size_t)w * sample_size]) {}
 
   SrcPlane src() const { return { data.get(), pitch }; }
   DstPlane dst() { return { data.get(), pitch }; }
-  int at(int x, int y) const { return data[(size_t)y * pitch + x]; }
+
+  uint8_t* address(int x, int y) const { return data.get() + (size_t)y * pitch + (size_t)x * sample_size; }
+
+  // float and all integers are exact in double
+  double at(int x, int y) const {
+    if (bits == 8)
+      return *address(x, y);
+    if (bits <= 16) {
+      uint16_t v;
+      memcpy(&v, address(x, y), sizeof(v));
+      return v;
+    }
+    float v;
+    memcpy(&v, address(x, y), sizeof(v));
+    return v;
+  }
+
+  // v: 0 .. 65535
+  void set(int x, int y, int v) {
+    if (bits == 8)
+      *address(x, y) = (uint8_t)(v >> 8);
+    else if (bits <= 16) {
+      const uint16_t sample = (uint16_t)(v >> (16 - bits));
+      memcpy(address(x, y), &sample, sizeof(sample));
+    }
+    else { // -0.5 .. 1.5
+      const float sample = (float)(v - 16384) / 32768.0f;
+      memcpy(address(x, y), &sample, sizeof(sample));
+    }
+  }
 };
 
-// noise: 0 all values, 1 few values and the two ends of the range, 2 gradient with some noise
-Plane random_plane(int width, int height, int noise) {
-  Plane p(width, height);
+// noise: 0 all values, 1 few values and the two ends of the range, 2 gradient with some noise,
+// 3 neighbouring values
+Plane random_plane(int width, int height, int bits, int noise) {
+  Plane p(width, height, bits);
   for (int y = 0; y < height; ++y)
     for (int x = 0; x < width; ++x) {
-      int v = random_int(0, 255);
+      int v = random_int(0, 65535);
       if (noise == 1)
-        v = v < 80 ? 0 : v > 175 ? 255 : 100 + v % 4;
+        v = v < 20000 ? 0 : v > 45000 ? 65535 : 25600 + v % 4 * 256;
       else if (noise == 2)
-        v = std::clamp(x * 5 + y * 3 + v % 32 - 8, 0, 255);
-      p.data[(size_t)y * p.pitch + x] = (uint8_t)v;
+        v = std::clamp(x * 1300 + y * 700 + v % 8192 - 2000, 0, 65535);
+      else if (noise == 3)
+        v = 30000 + v % 60;
+      p.set(x, y, v);
     }
   return p;
 }
@@ -58,7 +93,7 @@ int window_positions(const Plane& p, int x, int y, const Window& w) {
   return cols * rows;
 }
 
-void append_window(std::vector<int>& values, const Plane& p, int x, int y, const Window& w, int weight) {
+void append_window(std::vector<double>& values, const Plane& p, int x, int y, const Window& w, int weight) {
   for (int j = std::max(y - w.yradius, 0); j <= std::min(y + w.yradius, p.height - 1); ++j)
     for (int i = std::max(x - w.xradius, 0); i <= std::min(x + w.xradius, p.width - 1); ++i)
       values.insert(values.end(), weight, p.at(i, j));
@@ -72,43 +107,42 @@ int scaled_rank(int positions, int rank, const Window& w) {
   return k == 0 ? 1 : k;
 }
 
-int ref_quantile(std::vector<int>& values, int positions, const Window& w, int rank) {
+double ref_quantile(std::vector<double>& values, int positions, const Window& w, int rank) {
   std::sort(values.begin(), values.end());
   const int k = rank == (full_size(w) + 1) / 2 ? (positions + 1) / 2 : scaled_rank(positions, rank, w);
   return values[k - 1];
 }
 
-int ref_rank_limit(std::vector<int>& values, int center, int positions, const Window& w, int rank, int urank) {
+double ref_rank_limit(std::vector<double>& values, double center, int positions, const Window& w, int rank, int urank) {
   std::sort(values.begin(), values.end());
   const int lower = scaled_rank(positions, rank, w);
   const int upper = (int)values.size() - scaled_rank(positions, urank, w) + 1; // from below as well
-  const auto value = [&](int k) { return k < 1 ? 0 : values[k - 1]; };
-  const int lower_value = value(lower);
-  const int upper_value = value(std::max({ lower, upper, 1 }));
+  const auto value = [&](int k) { return k < 1 ? -1e9 : values[k - 1]; };
+  const double lower_value = value(lower);
+  const double upper_value = value(std::max({ lower, upper, 1 }));
   return std::clamp(center, lower_value, upper_value);
 }
 
-int ref_smart_median(const std::vector<int>& values, int center, int pixels) {
-  const auto count = [&](int from, int to) {
-    return (int)std::count_if(values.begin(), values.end(), [=](int v) { return v >= from && v <= to; });
-  };
-  int d = 0;
-  while (count(center - d, center + d) < pixels)
-    ++d;
-  const int half = (pixels + 1) / 2;
-  int v = center;
-  if (d == 0)
-    return v;
-  if (count(center - d, center) < half)
-    while (count(center - d, v) < half)
-      ++v;
-  else
-    while (count(v, center + d) < half)
-      --v;
-  return v;
+double ref_smart_median(std::vector<double>& values, double center, int pixels) {
+  std::sort(values.begin(), values.end());
+  std::vector<double> distances;
+  for (const double v : values)
+    distances.push_back(std::abs(v - center));
+  std::nth_element(distances.begin(), distances.begin() + (pixels - 1), distances.end());
+  const double d = distances[pixels - 1];
+
+  std::vector<double> nearest;
+  std::copy_if(values.begin(), values.end(), std::back_inserter(nearest), [&](double v) { return std::abs(v - center) <= d; });
+  const size_t half = (size_t)(pixels + 1) / 2;
+  const auto count = [&](auto condition) { return (size_t)std::count_if(nearest.begin(), nearest.end(), condition); };
+  if (count([&](double v) { return v <= center; }) < half)
+    return nearest[half - 1];
+  if (count([&](double v) { return v >= center; }) < half)
+    return nearest[nearest.size() - half];
+  return center;
 }
 
-int ref_rank_repair(std::vector<int>& src, std::vector<int>& ref, int s, int r) {
+double ref_rank_repair(std::vector<double>& src, std::vector<double>& ref, double s, double r) {
   std::sort(src.begin(), src.end());
   std::sort(ref.begin(), ref.end());
   if (s >= r) {
@@ -130,36 +164,39 @@ struct Result {
     int differ = 0;
     for (int y = 0; y < out.height; ++y)
       for (int x = 0; x < out.width; ++x) {
-        const int v = out.at(x, y);
-        hash = (hash ^ (uint64_t)v) * 1099511628211ull;
+        const double v = out.at(x, y);
+        for (int i = 0; i < out.sample_size; ++i)
+          hash = (hash ^ out.address(x, y)[i]) * 1099511628211ull;
         differ += v != reference(x, y);
       }
     ++outputs;
     if (differ && ++bad <= 5)
-      printf("  %s: %d of %d pixels differ, %dx%d\n", name, differ, out.width * out.height, out.width, out.height);
+      printf("  %s: %d of %d pixels differ, %dx%d, %d bits\n", name, differ, out.width * out.height, out.width, out.height, out.bits);
   }
 };
 
 } // namespace
 
 int main(int argc, char** argv) {
-  const int rounds = argc > 1 ? atoi(argv[1]) : 1500;
+  const int rounds = argc > 1 ? atoi(argv[1]) : 4000;
   Result results[] = { { "quantile" }, { "rank_limit" }, { "smart_median" }, { "rank_repair" } };
 
   for (int round = 0; round < rounds; ++round) {
-    const int width = random_int(1, 24), height = random_int(1, 18), noise = round % 3;
+    const int width = random_int(1, 24), height = random_int(1, 18), noise = round % 4;
+    const int bits = std::array<int, 4>{ 8, 10, 16, 32 }[round / 4 % 4];
+    const Format format{ width, height, bits };
     const Window window{ random_int(1, 7), random_int(1, 6) };
-    const Plane a = random_plane(width, height, noise);
-    const Plane b = random_plane(width, height, noise);
-    const Plane c = random_plane(width, height, noise);
-    const Plane center = random_plane(width, height, noise);
-    Plane out(width, height);
-    std::vector<int> values, values2;
+    const Plane a = random_plane(width, height, bits, noise);
+    const Plane b = random_plane(width, height, bits, noise);
+    const Plane c = random_plane(width, height, bits, noise);
+    const Plane center = random_plane(width, height, bits, noise);
+    Plane out(width, height, bits);
+    std::vector<double> values, values2;
 
     // the median often, else any rank
     const int size = full_size(window);
     const int rank = random_int(0, 3) ? random_int(1, size) : (size + 1) / 2;
-    quantile(out.dst(), a.src(), width, height, window, rank);
+    quantile(out.dst(), a.src(), format, window, rank);
     results[0].check(out, [&](int x, int y) {
       values.clear();
       append_window(values, a, x, y, window, 1);
@@ -182,20 +219,20 @@ int main(int argc, char** argv) {
 
     const int lower = random_int(-3, 3) < -2 ? -random_int(2, 5) : random_int(1, max_rank);
     const int upper = random_int(1, max_rank + 5);
-    rank_limit(out.dst(), center.src(), sources, width, height, window, lower, upper);
+    rank_limit(out.dst(), center.src(), sources, format, window, lower, upper);
     results[1].check(out, [&](int x, int y) {
       get_values(x, y);
       return ref_rank_limit(values, center.at(x, y), window_positions(a, x, y, window), window, lower, upper);
     });
 
     const int pixels = random_int(1, max_rank);
-    smart_median(out.dst(), sources, width, height, window, pixels);
+    smart_median(out.dst(), sources, format, window, pixels);
     results[2].check(out, [&](int x, int y) {
       get_values(x, y);
       return ref_smart_median(values, a.at(x, y), scaled_rank(window_positions(a, x, y, window), pixels, window));
     });
 
-    rank_repair(out.dst(), a.src(), b.src(), width, height, window);
+    rank_repair(out.dst(), a.src(), b.src(), format, window);
     results[3].check(out, [&](int x, int y) {
       values.clear();
       values2.clear();

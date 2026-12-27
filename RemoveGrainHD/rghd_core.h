@@ -24,14 +24,22 @@
 
 namespace rghd {
 
+// The pitch is in bytes. Samples: uint8_t (8 bits), uint16_t (9 to 16 bits) or float (32 bits)
 struct SrcPlane {
-  const uint8_t* ptr;
+  const void* ptr;
   ptrdiff_t pitch;
 };
 
 struct DstPlane {
-  uint8_t* ptr;
+  void* ptr;
   ptrdiff_t pitch;
+};
+
+// Size of the planes (width: in pixels) and bits per sample
+struct Format {
+  int width;
+  int height;
+  int bits;
 };
 
 // The window: (2 * xradius + 1) * (2 * yradius + 1) pixels, both radii >= 1.
@@ -56,18 +64,18 @@ struct Sources {
 // Ranks are given for the whole window, from 1 to window size * Sources::factor()
 
 // dst = the value with the given rank; rank 1 is the minimum
-void quantile(const DstPlane& dst, const SrcPlane& src, int width, int height, const Window& window, int rank);
+void quantile(const DstPlane& dst, const SrcPlane& src, const Format& format, const Window& window, int rank);
 
 // dst = center, limited to the values with rank 'rank' (from below) and 'urank' (from above).
 // If they cross, the result is the value with 'rank'. rank < 0: no lower limit.
-void rank_limit(const DstPlane& dst, const SrcPlane& center, const Sources& src, int width, int height,
+void rank_limit(const DstPlane& dst, const SrcPlane& center, const Sources& src, const Format& format,
   const Window& window, int rank, int urank);
 
 // dst = median of the 'pixels' values which are nearest to the center pixel (the one of src.plane[0])
-void smart_median(const DstPlane& dst, const Sources& src, int width, int height, const Window& window, int pixels);
+void smart_median(const DstPlane& dst, const Sources& src, const Format& format, const Window& window, int pixels);
 
 // dst = src, limited so that its rank within the window is not farther from the middle than that of ref
-void rank_repair(const DstPlane& dst, const SrcPlane& src, const SrcPlane& ref, int width, int height,
+void rank_repair(const DstPlane& dst, const SrcPlane& src, const SrcPlane& ref, const Format& format,
   const Window& window);
 
 } // namespace rghd

@@ -25,6 +25,7 @@
 #include <cstdint>
 
 using rghd::DstPlane;
+using rghd::Format;
 using rghd::Sources;
 using rghd::SrcPlane;
 using rghd::Window;
@@ -123,8 +124,8 @@ protected:
   {
     if (!vi.IsPlanar())
       env->ThrowError("%s: only planar color spaces are allowed, use e.g. ConvertToYV16 or ConvertToPlanarRGB", name);
-    if (vi.BitsPerComponent() != 8)
-      env->ThrowError("%s: only 8 bit color spaces are allowed", name);
+    if (vi.IsFloat16()) // it has 16 bits per component as well
+      env->ThrowError("%s: 16 bit float is not supported, use 32 bit float", name);
 
     has_frame_props = true;
     try { env->CheckVersion(8); }
@@ -161,7 +162,7 @@ protected:
     return { frame->GetReadPtr(plane_ids[i]), frame->GetPitch(plane_ids[i]) };
   }
 
-  // Calls process(i, dst, width, height, params) for each plane which has a window.
+  // Calls process(i, dst, format, params) for each plane which has a window.
   // Radius 0: the plane is copied from base(i). Negative radius: the plane is not processed, its content is undefined.
   template<typename Base, typename Process>
   void for_each_plane(PVideoFrame& dst, IScriptEnvironment* env, Base base, Process process) const {
@@ -173,7 +174,8 @@ protected:
       if (window.xradius == 0 || window.yradius == 0)
         copy_plane(dst, base(i), id, env);
       else
-        process(i, DstPlane{ dst->GetWritePtr(id), dst->GetPitch(id) }, dst->GetRowSize(id), dst->GetHeight(id), params[i]);
+        process(i, DstPlane{ dst->GetWritePtr(id), dst->GetPitch(id) },
+          Format{ dst->GetRowSize(id) / vi.ComponentSize(), dst->GetHeight(id), vi.BitsPerComponent() }, params[i]);
     }
   }
 
@@ -196,8 +198,8 @@ public:
     PVideoFrame src = child->GetFrame(n, env);
     PVideoFrame dst = new_frame(src, env);
     for_each_plane(dst, env, [&](int) { return src; },
-      [&](int i, const DstPlane& d, int width, int height, const PlaneParams& p) {
-        rghd::quantile(d, src_plane(src, i), width, height, p.window, p.rank);
+      [&](int i, const DstPlane& d, const Format& format, const PlaneParams& p) {
+        rghd::quantile(d, src_plane(src, i), format, p.window, p.rank);
       });
     return dst;
   }
@@ -216,8 +218,8 @@ public:
     PVideoFrame src = child->GetFrame(n, env);
     PVideoFrame dst = new_frame(src, env);
     for_each_plane(dst, env, [&](int) { return src; },
-      [&](int i, const DstPlane& d, int width, int height, const PlaneParams& p) {
-        rghd::smart_median(d, Sources{ { src_plane(src, i) }, 1, 1 }, width, height, p.window, p.rank);
+      [&](int i, const DstPlane& d, const Format& format, const PlaneParams& p) {
+        rghd::smart_median(d, Sources{ { src_plane(src, i) }, 1, 1 }, format, p.window, p.rank);
       });
     return dst;
   }
@@ -245,8 +247,8 @@ public:
     PVideoFrame src = child->GetFrame(n, env);
     PVideoFrame dst = new_frame(src, env);
     for_each_plane(dst, env, [&](int) { return src; },
-      [&](int i, const DstPlane& d, int width, int height, const PlaneParams& p) {
-        rghd::smart_median(d, Sources{ { src_plane(src, i), src_plane(src2, i) }, 2, weight }, width, height, p.window, p.rank);
+      [&](int i, const DstPlane& d, const Format& format, const PlaneParams& p) {
+        rghd::smart_median(d, Sources{ { src_plane(src, i), src_plane(src2, i) }, 2, weight }, format, p.window, p.rank);
       });
     return dst;
   }
@@ -278,9 +280,9 @@ public:
     PVideoFrame next = child->GetFrame(n + 1, env);
     PVideoFrame dst = new_frame(src, env);
     for_each_plane(dst, env, [&](int) { return src; },
-      [&](int i, const DstPlane& d, int width, int height, const PlaneParams& p) {
+      [&](int i, const DstPlane& d, const Format& format, const PlaneParams& p) {
         const Sources sources{ { src_plane(src, i), src_plane(prev, i), src_plane(next, i) }, 3, weight };
-        rghd::smart_median(d, sources, width, height, p.window, p.rank);
+        rghd::smart_median(d, sources, format, p.window, p.rank);
       });
     return dst;
   }
@@ -316,8 +318,8 @@ public:
     PVideoFrame src = child->GetFrame(n, env);
     PVideoFrame dst = new_frame(center, env);
     for_each_plane(dst, env, [&](int) { return center; },
-      [&](int i, const DstPlane& d, int width, int height, const PlaneParams& p) {
-        rghd::rank_limit(d, src_plane(center, i), Sources{ { src_plane(src, i) }, 1, 1 }, width, height, p.window, p.rank, p.urank);
+      [&](int i, const DstPlane& d, const Format& format, const PlaneParams& p) {
+        rghd::rank_limit(d, src_plane(center, i), Sources{ { src_plane(src, i) }, 1, 1 }, format, p.window, p.rank, p.urank);
       });
     return dst;
   }
@@ -352,9 +354,9 @@ public:
     PVideoFrame next = child->GetFrame(n + 1, env);
     PVideoFrame dst = new_frame(center, env);
     for_each_plane(dst, env, [&](int) { return center; },
-      [&](int i, const DstPlane& d, int width, int height, const PlaneParams& p) {
+      [&](int i, const DstPlane& d, const Format& format, const PlaneParams& p) {
         const Sources sources{ { src_plane(src, i), src_plane(prev, i), src_plane(next, i) }, 3, weight };
-        rghd::rank_limit(d, src_plane(center, i), sources, width, height, p.window, p.rank, p.urank);
+        rghd::rank_limit(d, src_plane(center, i), sources, format, p.window, p.rank, p.urank);
       });
     return dst;
   }
@@ -395,8 +397,8 @@ public:
     PVideoFrame src = child->GetFrame(n, env);
     PVideoFrame dst = new_frame(src, env);
     for_each_plane(dst, env, [&](int i) { return restore_chroma && i > 0 ? ref : src; },
-      [&](int i, const DstPlane& d, int width, int height, const PlaneParams& p) {
-        rghd::rank_repair(d, src_plane(src, i), src_plane(ref, i), width, height, p.window);
+      [&](int i, const DstPlane& d, const Format& format, const PlaneParams& p) {
+        rghd::rank_repair(d, src_plane(src, i), src_plane(ref, i), format, p.window);
       });
     return dst;
   }
