@@ -1884,10 +1884,10 @@ class SingleQuantile : public GenericVideoFilter, public PlanarAccess
     return df;
   };
 public:
-  SingleQuantile(PClip clip, int* _xradius, int* _yradius, int* _limit, bool planar, sqf func, const char* name, IScriptEnvironment* env) : primary(func), GenericVideoFilter(clip), PlanarAccess(vi, planar)
+  SingleQuantile(PClip clip, int* _xradius, int* _yradius, int* _limit, sqf func, const char* name, IScriptEnvironment* env) : primary(func), GenericVideoFilter(clip), PlanarAccess(vi)
   {
+    if (!vi.IsPlanar()) env->ThrowError("%s: only planar color spaces are allowed, use e.g. ConvertToYV16 or ConvertToPlanarRGB", name);
     if(vi.BitsPerComponent() != 8) env->ThrowError("%s: only 8 bit color spaces are allowed", name);
-    if (planes == 0 && !vi.IsY()) env->ThrowError("%s: only planar color spaces are allowed", name);
 
 #ifndef LOCALTABLE    
     memset(table, 0, sizeof(int) * TABLE_SIZE);
@@ -1996,7 +1996,7 @@ AVSValue __cdecl CreateSingleQuantile(AVSValue args, sqf func, int dfunc(int, in
     j -= 3;
   } while (--i >= 0);
 
-  return new SingleQuantile(args[CLIP].AsClip(), xradius, yradius, limits, args[PLANAR].AsBool(false), func, name, env);
+  return new SingleQuantile(args[CLIP].AsClip(), xradius, yradius, limits, func, name, env);
 }
 
 AVSValue __cdecl CreateQuantile(AVSValue args, void* user_data, IScriptEnvironment* env)
@@ -2088,10 +2088,10 @@ class RemoveGrainHD : public GenericVideoFilter, public PlanarAccess
     return df;
   };
 public:
-  RemoveGrainHD(PClip clip, PClip _child2, int* _xradius, int* _yradius, int* _llimit, int* _ulimit, bool planar, IScriptEnvironment* env) : GenericVideoFilter(clip), PlanarAccess(vi, planar), child2(_child2)
+  RemoveGrainHD(PClip clip, PClip _child2, int* _xradius, int* _yradius, int* _llimit, int* _ulimit, IScriptEnvironment* env) : GenericVideoFilter(clip), PlanarAccess(vi), child2(_child2)
   {
+    if (!vi.IsPlanar()) env->ThrowError("RemoveGrainHD: only planar color spaces are allowed, use e.g. ConvertToYV16 or ConvertToPlanarRGB");
     if (vi.BitsPerComponent() != 8) env->ThrowError("RemoveGrainHD: only 8 bit color spaces are allowed");
-    if (planes == 0 && !vi.IsY()) env->ThrowError("RemoveGrainHD: only planar color spaces are allowed");
 
     CompareVideoInfo(vi, child2->GetVideoInfo(), "RemoveGrainHD", env);
 
@@ -2178,7 +2178,7 @@ AVSValue __cdecl CreateRemoveGrainHD(AVSValue args, void* user_data, IScriptEnvi
   } while (--i >= 0);
 
   PClip clip = args[CLIP].AsClip();
-  return new RemoveGrainHD(clip, args[CHILD2].Defined() ? args[CHILD2].AsClip() : clip, xradius, yradius, llimit, ulimit, args[PLANAR].AsBool(false), env);
+  return new RemoveGrainHD(clip, args[CHILD2].Defined() ? args[CHILD2].AsClip() : clip, xradius, yradius, llimit, ulimit, env);
 }
 
 
@@ -2258,10 +2258,10 @@ class TemporalRemoveGrainHD : public GenericVideoFilter, public PlanarAccess
     }
   };
 public:
-  TemporalRemoveGrainHD(PClip clip, PClip _child2, int* _xradius, int* _yradius, int* _llimit, int* _ulimit, int _weight, bool planar, IScriptEnvironment* env) : GenericVideoFilter(clip), PlanarAccess(vi, planar), child2(_child2), weight(_weight)
+  TemporalRemoveGrainHD(PClip clip, PClip _child2, int* _xradius, int* _yradius, int* _llimit, int* _ulimit, int _weight, IScriptEnvironment* env) : GenericVideoFilter(clip), PlanarAccess(vi), child2(_child2), weight(_weight)
   {
+    if (!vi.IsPlanar()) env->ThrowError("TemporalRemoveGrainHD: only planar color spaces are allowed, use e.g. ConvertToYV16 or ConvertToPlanarRGB");
     if (vi.BitsPerComponent() != 8) env->ThrowError("TemporalRemoveGrainHD: only 8 bit color spaces are allowed");
-    if (planes == 0 && !vi.IsY()) env->ThrowError("TemporalRemoveGrainHD: only planar color spaces are allowed");
 
     CompareVideoInfo(vi, child2->GetVideoInfo(), "TemporalRemoveGrainHD", env);
 
@@ -2369,7 +2369,7 @@ AVSValue __cdecl CreateTemporalRemoveGrainHD(AVSValue args, void* user_data, ISc
   } while (--i >= 0);
 
   PClip clip = args[CLIP].AsClip();
-  return new TemporalRemoveGrainHD(clip, args[CHILD2].Defined() ? args[CHILD2].AsClip() : clip, xradius, yradius, llimit, ulimit, weight, args[PLANAR].AsBool(false), env);
+  return new TemporalRemoveGrainHD(clip, args[CHILD2].Defined() ? args[CHILD2].AsClip() : clip, xradius, yradius, llimit, ulimit, weight, env);
 }
 
 #ifdef  PROFILE_VERSION
@@ -2437,10 +2437,10 @@ class TemporalSmartMedian : public GenericVideoFilter, public PlanarAccess
     return df;
   };
 public:
-  TemporalSmartMedian(PClip clip, int* _xradius, int* _yradius, int* _limit, int _weight, bool planar, IScriptEnvironment* env) : GenericVideoFilter(clip), PlanarAccess(vi, planar), weight(_weight)
+  TemporalSmartMedian(PClip clip, int* _xradius, int* _yradius, int* _limit, int _weight, IScriptEnvironment* env) : GenericVideoFilter(clip), PlanarAccess(vi), weight(_weight)
   {
+    if (!vi.IsPlanar()) env->ThrowError("TemporalSmartMedian: only planar color spaces are allowed, use e.g. ConvertToYV16 or ConvertToPlanarRGB");
     if (vi.BitsPerComponent() != 8) env->ThrowError("TemporalSmartMedian: only 8 bit color spaces are allowed");
-    if (planes == 0 && !vi.IsY()) env->ThrowError("TemporalSmartMedian: only planar color spaces are allowed");
 
     if ((int)(lastframe = vi.num_frames - 3) < 0) env->ThrowError("TemporalSmartMedian: input clip too short");
 
@@ -2533,7 +2533,7 @@ AVSValue __cdecl CreateTemporalSmartMedian(AVSValue args, void* user_data, IScri
     j -= 3;
   } while (--i >= 0);
 
-  return new TemporalSmartMedian(args[CLIP].AsClip(), xradius, yradius, limits, weight, args[PLANAR].AsBool(false), env);
+  return new TemporalSmartMedian(args[CLIP].AsClip(), xradius, yradius, limits, weight, env);
 }
 
 #ifdef  PROFILE_VERSION
@@ -2599,11 +2599,11 @@ class SmartMedian2 : public GenericVideoFilter, public PlanarAccess
     return df;
   };
 public:
-  SmartMedian2(PClip clip, PClip clip2, int* _xradius, int* _yradius, int* _limit, int _weight, bool planar, IScriptEnvironment* env) : GenericVideoFilter(clip), PlanarAccess(vi, planar), child2(clip2), weight(_weight)
+  SmartMedian2(PClip clip, PClip clip2, int* _xradius, int* _yradius, int* _limit, int _weight, IScriptEnvironment* env) : GenericVideoFilter(clip), PlanarAccess(vi), child2(clip2), weight(_weight)
   {
     CompareVideoInfo(vi, child2->GetVideoInfo(), "SmartMedian2", env);
+    if (!vi.IsPlanar()) env->ThrowError("SmartMedian2: only planar color spaces are allowed, use e.g. ConvertToYV16 or ConvertToPlanarRGB");
     if (vi.BitsPerComponent() != 8) env->ThrowError("SmartMedian2: only 8 bit color spaces are allowed");
-    if (planes == 0 && !vi.IsY()) env->ThrowError("SmartMedian2: only planar color spaces are allowed");
 
     int i = planes;
     do
@@ -2694,7 +2694,7 @@ AVSValue __cdecl CreateSmartMedian2(AVSValue args, void* user_data, IScriptEnvir
     j -= 3;
   } while (--i >= 0);
 
-  return new SmartMedian2(args[CLIP].AsClip(), args[CLIP2].AsClip(), xradius, yradius, limits, weight, args[PLANAR].AsBool(false), env);
+  return new SmartMedian2(args[CLIP].AsClip(), args[CLIP2].AsClip(), xradius, yradius, limits, weight, env);
 }
 
 #ifdef  PROFILE_VERSION
@@ -2772,11 +2772,11 @@ class RankRepair : public GenericVideoFilter, public PlanarAccess
     return df;
   };
 public:
-  RankRepair(PClip clip, PClip clip2, int* _xradius, int* _yradius, bool _restore_chroma, bool planar, IScriptEnvironment* env) : GenericVideoFilter(clip), PlanarAccess(vi, planar), child2(clip2)
+  RankRepair(PClip clip, PClip clip2, int* _xradius, int* _yradius, bool _restore_chroma, IScriptEnvironment* env) : GenericVideoFilter(clip), PlanarAccess(vi), child2(clip2)
   {
     CompareVideoInfo(vi, child2->GetVideoInfo(), "RankRepair", env);
+    if (!vi.IsPlanar()) env->ThrowError("RankRepair: only planar color spaces are allowed, use e.g. ConvertToYV16 or ConvertToPlanarRGB");
     if (vi.BitsPerComponent() != 8) env->ThrowError("RankRepair: only 8 bit color spaces are allowed");
-    if (planes == 0 && !vi.IsY()) env->ThrowError("RankRepair: only planar color spaces are allowed");
 
     int i = planes;
     do
@@ -2831,7 +2831,7 @@ AVSValue __cdecl CreateRankRepair(AVSValue args, void* user_data, IScriptEnviron
     j -= 2;
   } while (--i >= 0);
 
-  return new RankRepair(args[CLIP].AsClip(), args[CLIP2].AsClip(), xradius, yradius, args[RESTORE_CHROMA].AsBool(false), args[PLANAR].AsBool(false), env);
+  return new RankRepair(args[CLIP].AsClip(), args[CLIP2].AsClip(), xradius, yradius, args[RESTORE_CHROMA].AsBool(false), env);
 }
 
 
