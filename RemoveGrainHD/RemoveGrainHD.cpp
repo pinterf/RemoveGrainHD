@@ -2807,6 +2807,9 @@ public:
     if (vi.IsYUV() && _restore_chroma)
     {
       pfunction[1] = pfunction[2] = restore_chroma;
+      // whole plane copy: not the size reduced by the box
+      inner_width[1] = width[1]; inner_height[1] = height[1];
+      inner_width[2] = width[2]; inner_height[2] = height[2];
     }
   }
 };
