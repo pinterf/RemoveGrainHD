@@ -1,16 +1,22 @@
 <html>
 	<head>
 		<title>RemoveGrainHD</title>
+		<style>
+		  .note { background: #ffe8d0; border-left: 4px solid #b06020; padding: 6px 12px; }
+		  table.data { border-collapse: collapse; background: #ffe8d0; margin: 0 auto; }
+		  table.data td, table.data th { border: 1px solid #b06020; padding: 2px 8px; text-align: right; }
+		  table.data td:first-child, table.data th:first-child { text-align: left; }
+		</style>
 		<META content="RemoveGrainHD, Avisynth Filter" name="Keywords">
 	
 
 </head>
   <body text="#000000" bgColor="#ffcc99">
-    <h1><FONT size="7">RemoveGrainHD&nbsp;</FONT><FONT size="7">0.7</FONT></h1>
+    <h1><FONT size="7">RemoveGrainHD&nbsp;</FONT><FONT size="7">0.8</FONT></h1>
     <h3>A collection of &nbsp;Avisynth denoising filters</h3>
     <p><b>By Rainer Wittmann</b></p>
-    <p><b>Project is maintained at <a href="https://github.com/pinterf/RemoveGrainHD">https://github.com/pinterf/RemoveGrainHD</a> from 2021
-    <p><b>Avisynth wiki: <a href="http://avisynth.nl/index.php/RemoveGrainHD"> http://avisynth.nl/index.php/RemoveGrainHD</a>
+    <p><b>Project is maintained at <a href="https://github.com/pinterf/RemoveGrainHD">https://github.com/pinterf/RemoveGrainHD</a> from 2021</b></p>
+    <p><b>Avisynth wiki: <a href="http://avisynth.nl/index.php/RemoveGrainHD"> http://avisynth.nl/index.php/RemoveGrainHD</a></b></p>
     <p>
       <b>Original host (dead link as of 2021) <a href="http://www.RemoveGrainHD.de.tf">www.RemoveGrainHD.de.tf </a></b>
     </p>
@@ -58,18 +64,44 @@
           filter, called <strong>TemporalSmartMedian</strong>. In version 0.2 we have
           also have changed the names of various variables and the inheritance rules
           to stay compatible with the forthcoming application <strong>RemoveGrainImg</strong>
-          for still pictures. In version 0.4 the we have added the filter SmartMedian2.
+          for still pictures. In version 0.4 we have added the filter SmartMedian2.
         </span>
       </font>
     </p>
+    <p class="note"><b>Note (2026):</b> most of this document is the text of the original author. Its statements about what the filters
+    calculate were tested against the plugin, and the wrong ones were corrected. What the filters are good for, and which
+    settings are "reasonable", is the opinion of the author; some of it was measured, see
+    <a href="#measurements">Measurements</a>. The remark on parallelism is out of date: since version 0.8 Quantile and
+    RemoveGrainHD process 16 or 32 pixels simultaneously, with SSE2 or AVX2.</p>
+
     <h2>
       <font size="6">Installation</font>
     </h2>
     <P>
       The binary package contains RemoveGrainHD.dll, in both x86 and x64 versions. Copy them to the appropriate Avisynth plugin directory.
-      <h2>
-        <FONT size="6">Quantile</FONT>
-      </h2>
+    </P>
+    <h2>
+      <FONT size="6">Common to all filters</FONT>
+    </h2>
+    <ul>
+      <li>Color spaces: all planar ones (Y, YUV, YUVA, planar RGB and RGBA, any chroma subsampling), with 8 to 16 bit
+        integer or 32 bit float samples. The alpha plane is copied. YUY2 and packed RGB (RGB24, RGB32, ...) give an error:
+        convert them first, e.g. with ConvertToYV16 or ConvertToPlanarRGB. 16 bit float is not supported.</li>
+      <li>For RGB clips the variables with _y belong to the G channel, the ones with _u to B, the ones with _v to R.</li>
+      <li>radius, rank and pixels are for all channels, the variables with _y, _u and _v for a single one. There is no
+        yradius and no urank for all channels. yradius_y is the same as radius_y if it is not given.</li>
+      <li>Near the border the box is cut off at the edge of the plane, and the ranks are reduced with its size.</li>
+      <li>planar has no function any more. It remains only for the compatibility of old scripts.</li>
+      <li>opt (Quantile, RemoveGrainHD): 0 = automatic (default), 1 = C, 2 or 3 = SSE2, 4 = AVX2. The output is always the
+        same. SSE2 and AVX2 are used up to radius 6, larger boxes are processed by the C version.</li>
+      <li>Speed in frames per second, one 1920x1080 plane with 8 bits, one thread, AVX2:
+        Quantile 1175 (radius 1), 336 (radius 2), 118 (radius 3), 25 (radius 6);
+        RemoveGrainHD 930, 278, 138, 42. The other filters have no SIMD version, e.g. SmartMedian: 20 (radius 2).
+        16 bit takes about 2 times as long, 32 bit float 4 to 5 times (SmartMedian: 6 and 9 times).</li>
+    </ul>
+    <h2>
+      <FONT size="6">Quantile</FONT>
+    </h2>
     <P>
       In order to understand RemoveGrainHD and SmartMedian it is quite instructive to discuss the simpler
       filter Quantile first. All the filters of this plugin treat the three planes, i.e.
@@ -88,16 +120,17 @@
       off and like Medianblur Quantile handles these pixels properly, although Medianblur and Quantile yield
       different results for the pixels near the borders. This may be due to the fact that
       the median is not unique if the box consists of an even number of pixels, but I
-      have not investigated this problem. The surrounding
+      have not investigated this problem. (MedianBlur2 has the same result as Quantile near the borders as well, tested in
+      2026 with radius 1, 2 and 4.) The surrounding
       box of the pixel in one of the four corners consists only of&nbsp; 9 pixels and
       then the median is the 5th smallest pixel. If you want another radius of the surrounding
       box you should use the variable "radius". For instance Quantile(input, radius=4) uses 9x9 boxes. If you want to
-      specifiy the box radius specifically for the Y channel (or the R channel if you
-      use the color spaces RGB or RGB32), use the variable radius_y instead. Similarily
-      you can use the variables radius_u, radius_v for U and V channel (or the G and B
-      channel if an RGB color space is used). If used this variables overwrite the value
-      of the variable "radius" for the specific channels. You may also use a different radius in the vertical direction. For this purpose we have the variables yradius_y, yradius_u, yradius_v. yradius. Again yradius is for all channels, while the other
-      variables are channel specific. For instance, Qunatile(input, yradius_y=4) uses 5x9 boxes for the Y channels and
+      specifiy the box radius specifically for the Y channel (or the G channel if you
+      use planar RGB), use the variable radius_y instead. Similarily
+      you can use the variables radius_u, radius_v for U and V channel (or the B and R
+      channel if planar RGB is used). If used these variables overwrite the value
+      of the variable "radius" for the specific channels. You may also use a different radius in the vertical direction. For this purpose we have the variables yradius_y, yradius_u, yradius_v. There is no variable
+      yradius for all channels. For instance, Quantile(input, yradius_y=4) uses 5x9 boxes for the Y channels and
       the default 5x5 boxes for the other channels. Quantile(input, radius=6, yradius_u=4)
       uses 13x13 boxes for the Y and the V channel and 13x9 boxes for the U channel. If radius_y=0 or yradius_y=0 then the Y channel is
       simply copied. If even radius_y&lt;0
@@ -112,33 +145,24 @@
       rank is for all channels, while the other 3 variables are channel specific. For
       instance, Quantile(input, rank=3) selects the 3rd smallest pixel of the surrounding 5x5 box for all three color channels. If the box size of the Y channel is not changed
       by the variables radius_y or yradius_y then rank_y inherits the value of the variable
-      rank otherwise rank_y is set to (2*radius + 1)*(2*radius_y + 1) /2 + 1, i.e. the
+      rank otherwise rank_y is set to (2*radius_y + 1)*(2*yradius_y + 1) /2 + 1, i.e. the
       median of the box. Similar rules are applied for the other color channels. &nbsp;For
       instance, Quantile(input, rank=1) selects the minimum of the surrounding 5x5 box
       and Quantile(input, radius=5, rank=121) selects
       the maximum of the surrounding 11x11 box for all color channels. Quantile(input, radius_y=4, rank=20) selects the median
       for the surrounding 9x9 box in the Y channel and the 20th smallest pixel of the surrounding 5x5 box in the U and V channels. Quantile(input, radius=1) is the same as RemoveGrain(input, mode=4) except the border pixels,
-      but RemoveGrain is certainly a lot faster.
+      but RemoveGrain is a lot faster (about 4 times in 2026).
     </p>
     <p>
       The full syntax of Quantile is as follows:
     </p>
     <p style="text-align: center">
       Quantile(input, radius, rank, radius_y, yradius_y, rank_y, radius_u, yradius_u,
-      rank_u, radius_v, yradius_v, rank_v, planar)&nbsp;
+      rank_u, radius_v, yradius_v, rank_v, planar, opt)&nbsp;
     </p>
     <p>
       Here "input" is a clip variable and "planar" is a boolean variable. All the other
       variables are integer variables.
-      
-      Note: as of v0.7 'planar' option is kept but will be removed in the future. This 'planar' hack
-      was a method in the Avisynth 2.5 era to pass planar content inside a YUY2 (4:2:2) or packed RGB container.
-      Avisynth 2.6 and Avisynth+ introduced color spaces convering this need natively.
-      until then: the variable "planar" must be set to 'true', if the input clip is a planar-in-YUY2 or a planar-in-packed RGB clip.
-      Quantile like all other filters of the RemoveGrainHD cannot handle ordinary, non-planar YUY2 and RGB clips
-      and the variable "planar" should prevent the user from accidentialy applying these
-      filters to non-planar YUY2 or RGB clips. The SSETools plugin provided tools to convert non-planar YUY2 and RGB clips on to planar ones
-      and reversely.
     </p>
     <H2><FONT size="6">RemoveGrainHD</FONT></H2>
     <P>
@@ -169,12 +193,13 @@
       box are not broken by RemoveGrainHD. Similar rules are applied for the other color
       channels. From the above thoughts it is clear that square boxes are preferable.&nbsp;
       Let us discuss some further examples. RemoveGrainHD(input, rank=2, radius=3) clips the center pixel of the surrounding 7x7 box by the
-      minimum and the maximum of these box. where the minimum and maximum is calculated
+      minimum and the maximum of this box, where the minimum and maximum is calculated
       <em>without </em>the center pixel. rank=1 wouldn't touch any pixel at all. Thus with rank=2 RemoveGrainHD extends <a href="http://www.trbarry.com">
         Undot
-      </a> to arbitrary surrounding boxes. If only the size of the surrounding
+      </a> to arbitrary surrounding boxes. With radius=1, rank = 2, 3, 4, 5 is the same as mode = 1, 2, 3, 4 of RemoveGrain,
+      except the border pixels. If only the size of the surrounding
       box but not the rank values are increased, then RemoveGrainHD becomes weaker and
-      weaker, i.e. pixels are changed less and less. RemoveGrainHD(input,&nbsp; lrank_y=13)
+      weaker, i.e. pixels are changed less and less. RemoveGrainHD(input, rank=13)
       is the same as Quantile(input) except a few pixels near the border, but Quantile
       is faster. For the pixels near the border the surrounding box is cut off.
       Although both, Quantile and RemoveGrainHD, handle pixels near the border by reducing
@@ -182,11 +207,15 @@
       in the above example.
     </P>
     <p>
-      If xradius_y &lt;= 0 or yradius &lt;= 0 then the Y channel of the input clip is simply copied to the output clip. Note that RemoveGrainHD behaves differently from
-      Quantile if xradius_y &lt; 0 or y_radius &lt; 0. The only reason for this different
-      behavior is the different implementation of both filters. Of course the U an V channel
-      behave analogously.
+      If radius_y &lt;= 0 or yradius_y &lt;= 0 then the Y channel of the input clip is simply copied to the output clip. Note that RemoveGrainHD behaves differently from
+      Quantile if radius_y &lt; 0 or yradius_y &lt; 0. The only reason for this different
+      behavior is the different implementation of both filters. Of course the U an V channel behave analogously.
     </p>
+    <p class="note"><b>Note (2026):</b> which spots are removed? A spot of equal pixels on a flat background disappears if it has
+    <em>fewer pixels than the rank</em>. With the default rank these are the 2x2 spots for radius 2, 3 and 4 (rank 5, 7, 9), and
+    the 3x3 spots only from radius 5 on (rank 11). A larger radius alone does not help, a higher rank does. The same rule shortens lines: the last pixels of a thin line have fewer than 5 pixels of the line in their 5x5 box, so with
+    the default values a line loses 2 pixels at each end.</p>
+
     <H2><FONT size="6">The Repair Mode of RemoveGrainHD</FONT></H2>
     <P>
       RemoveGrainHD has one further variable, the clip variable "repair". RemoveGrainHD(input1,
@@ -199,16 +228,16 @@
       the filter terminates with an error message. Of course the other variables of RemoveGrainHD
       continue to play the same role as without setting the repair variable. In fact,
       RemoveGrainHD(input1, repair=input1, ...) is the same as RemoveGrainHD(input1, ...).
-      For n=1,2,3,4 RemoveGrainHD(input1, repair=input2, xradius_y=1) is the same as Repair(input2,
-      input1, mode=n). In this way RemoveGrainHD extends the first four modes of the Repair
-      plugin of the RemoveGrain package. Again Repair is a lot faster than RemoveGrainHD.
+      For n=1,2,3,4 RemoveGrainHD(input1, repair=input2, radius=1, rank=n) is the same as Repair(input2,
+      input1, mode=n), except the border pixels. In this way RemoveGrainHD extends the first four modes of the Repair
+      plugin of the RemoveGrain package. Again Repair is faster than RemoveGrainHD.
     </P>
     <p>
       The full syntax of RemoveGrainHD is as follows:
     </p>
     <p style="text-align: center">
       RemoveGrainHD(input1, repair, radius, rank, radius_y, yradius_y, rank_y, urank_y,
-      radius_u, yradius_u, rank_u, urank_u, radius_v, yradius_v, rank_v u, rank_v, planar)&nbsp;
+      radius_u, yradius_u, rank_u, urank_u, radius_v, yradius_v, rank_v, urank_v, planar, opt)&nbsp;
     </p>
     <p>
       Here "input1" and "repair" are clip variables and "planar" is a boolean variable.
@@ -222,9 +251,9 @@
       are used and the rank variables rank, rank_y, urank_y, etc. should be tripled to obtain a similar
       effect as the purely spatial RemoveGrainHD. Thus the default value of rank now is 15
       and more generally if radius, radius_y, yradius_y
-      etc. are used, then the default value for rank_y is 3 * max(2 * radius_y + 1, 2 * yradius_y + 1). This value is small enough such
-      that a curve going through the center is not harmed but the filter if it does not
-      move to much. Thus with increasing radius TemporalRemoveGrainHD becomes more and
+      etc. are used, then the default value for rank_y is 3 * min(2 * radius_y + 1, 2 * yradius_y + 1). This value is small enough such
+      that a curve going through the center is not harmed by the filter if it does not
+      move too much. Thus with increasing radius TemporalRemoveGrainHD becomes more and
       more robust against motion, i.e. motion does not cause artifacts and does not hurt
       denoising. This is a very nice property.
     </P>
@@ -234,28 +263,28 @@
       the only additional variable "weight". If set to 2, then the pixels of the
       current frame are counted twice
       while the pxiels of the other two frames are still counted only once. Thus we have now four times as much pixels as in RemoveGrainHD
-      and the default value for rank_y has to be adjusted to 4 * max(2 * radius_y +
+      and the default value for rank_y has to be adjusted to 4 * min(2 * radius_y +
       1, 2 * yradius_y + 1). As the variable weight increases TemporalRemoveGrainHD becomes more and more
       spatial and behaves more and more like RemoveGrainHD with suitably adjusted rank
       values. Although this doesn't make much sense, one may set the variable "weight"
       to 0 and then only the previous and the subsequent frame are used in the computation.
-      weighted = 1 is the default. The various rank variables in TemporalRemoveGrainHD
+      weight = 1 is the default, the maximum is 100. The various rank variables in TemporalRemoveGrainHD
       should have about (2 + weight) times the values of the corresponding variables in
       the RemoveGrainHD filter to achieve a similar amount of cleaning in static areas.
     </p>
     <p>
       For each frame TemporalRemoveGrainHD requires a preceeding and a succeeding frame.
       Because one of these two frames does not exist for the first and the last frame
-      of a clip, these two frames are not changed by TemporalRemoveGrainHD.
+      of a clip, these two frames are not changed by TemporalRemoveGrainHD
+      (they are the ones of the clip "repair" if it is given).
     </p>
     <p>
       The full syntax of TemporalRemoveGrainHD is as follows:
     </p>
     <p style="text-align: center">
       TemporalRemoveGrainHD(input1, repair, radius, rank, radius_y, yradius_y, rank_y,
-      urank_y, radius_u, yradius_u, rank_u, urank_u, radius_v, yradius_v, rank_v u, rank_v,
-      weighted,
-      planar)&nbsp;
+      urank_y, radius_u, yradius_u, rank_u, urank_u, radius_v, yradius_v, rank_v, urank_v,
+      weight, planar)&nbsp;
     </p>
     <p>
       Here "input1" and "repair" are clip variables and "planar" is a boolean variable.
@@ -271,34 +300,34 @@
         unlike RemoveGrainHD (with suitable rank values) the more distant pixels play a
         more and more dominant role in the calculation of the median as the box radius increases.
         SmartMedian tries to resolve this problem by computing
-        the median of a <em>subsample</em> of the surrounding box. restricting the sample, over which
+        the median of a <em>subsample</em> of the surrounding box, restricting the sample, over which
         the median is taken, to pixels with values sufficiently close to the value of the
-        center pixel. The&nbsp; variables radius, radius_y, yradius_y, xradius_u,
-        yradius_u, xradius_v, yradius_v are used by SmartMedian as well and play the same
+        center pixel. The&nbsp; variables radius, radius_y, yradius_y, radius_u,
+        yradius_u, radius_v, yradius_v are used by SmartMedian as well and play the same
         role as in the other filters of this plugin. However, instead
         of the various rank variables, the variables pixels, pixels_y, pixels_u, pixels_v
         are used. These variables
         describe the <em>size</em> of the subsample. The inheritance rules are the same
         as for the variables rank, rank_y, rank_u, rank_v in the filter Quantile. Obviously,
-        the size of the subsample must be smaller than the size of the box. Thus pixel_y&nbsp;
-        &lt;= (2*radius_y + 1) * (2*yradius_y + 1), pixel_u&nbsp; &lt;= (2*radius_u + 1)
-        * (2*yradius_u + 1) and pixel_v&nbsp; &lt;= (2*radius_v + 1) * (2*yradius_v + 1).
-        Of course these variables must also be positiv. If unreasonable values are specified
-        fpr these varaibles, they are suitably adjusted. To describe the algorithm underlying
+        the size of the subsample must not be larger than the size of the box. Thus pixels_y&nbsp;
+        &lt;= (2*radius_y + 1) * (2*yradius_y + 1), pixels_u&nbsp; &lt;= (2*radius_u + 1)
+        * (2*yradius_u + 1) and pixels_v&nbsp; &lt;= (2*radius_v + 1) * (2*yradius_v + 1).
+        Of course these variables must also be positive. If unreasonable values are specified
+        for these variables, they are suitably adjusted. To describe the algorithm underlying
         the SmartMedian filter we restrict ourselves to the Y channel and let A(r) be the pixels from the surrounding box of the center
         pixel c with distance(p,c) = |p - c| &lt;= r (p,c are the pixel values and not the coordinates). In the first step
         SmartMedian calculates the <em>smallest</em> R&gt;=0 such that the size |A(R)| of
-        the subsample A(R) exceeds the value of pixels_y, i.e. |A(R)|&gt;= pixels_y. If
-        the pixel c is from an area with unform color, then R=0. If c is a noisy pixel,
+        the subsample A(R) reaches the value of pixels_y, i.e. |A(R)|&gt;= pixels_y. If
+        the pixel c is from an area with uniform color, then R=0. If c is a noisy pixel,
         then R will be quite large, but usually it is quite small, if the value of pixels_y
         is reasonable. It may very well happen, that |A(R)| &gt; &nbsp;pixels_y. If&nbsp;
-        pixel_y = (2*radius_y + 1) * (2*yradius_y + 1) (the maximal value), then the subsample
+        pixels_y = (2*radius_y + 1) * (2*yradius_y + 1) (the maximal value), then the subsample
         A(R) is equal to the entire surrounding box. If pixels_y=1 (the minimal value) then
-        R=0 because c ist always contained in A(0). In the second step SmartMedian calculates
+        R=0 because c is always contained in A(0). In the second step SmartMedian calculates
         n-th smallest min(n,R) and the n-th largest pixel max(n,R) of the subsample A(R),
         where n = pixels_y/2 (with rounding to the upside). &nbsp;Finally c is clipped with
         respect to min(n,R) and max(n,R), i.e. c is replaced by &nbsp;min(max(n,R), max(min(n,R),c)).
-        If |A(R)| = pixles_y then c is indeed replaced by the median of the subsample A(R),
+        If |A(R)| = pixels_y then c is indeed replaced by the median of the subsample A(R),
         otherwise is only approximately the median. Obviously, if R=0 then&nbsp; min(n,R)
         = c = max(n,R) and c is
         left unchanged. The default value for pixels_y is 2 * min(2*radius_y
@@ -307,8 +336,10 @@
         c are interrupted by SmartMedian. Compared with RemoveGrainHD the
         value of pixels_y should be twice the value of rank_y to have a similar preservation
         of detail. If the default values for rank_y and pixels_y are chosen, then RemoveGrainHD
-        leaves many pixels unchanged, while SmartMedian changes most pixels at least a little. All in all SmartMedian is more aggressive than RemoveGrainHD
-        and should yield better compression. To illuminate the above description, let us look at some concrete cases.
+        leaves many pixels unchanged, while SmartMedian changes about twice as many, at least a little (measured: 46% against
+        26% with fine noise, 13% against 7% without noise). All in all SmartMedian is more aggressive than RemoveGrainHD.
+        The author expected better compression from it; with the default values there was no
+        clear difference (see <a href="#measurements">Measurements</a>). To illuminate the above description, let us look at some concrete cases.
         There Quantile, RemoveGrainHD and SmartMedian are used with the default values
         radius_y = yradius_y = 2, rank_y = urank_y
         = 5, pixels_y = 10 if not specified otherwise.
@@ -360,7 +391,7 @@
         we have essentially a diagonal line (from northwest to southeast)
         through the center with a dark background with only small noise. The 5th smallest
         pixel of the box is 10 while the 5th largest pixel is 61. Thus RemoveGrainHD clips
-        the center value 65 with repect to 10 and 61. Thus RemoveGrainHD assigns the value
+        the center value 65 with respect to 10 and 61. Thus RemoveGrainHD assigns the value
         61 to the center pixel. SmartMedian calculates the value R = 52 and the subsample A(52) looks
         follows:
       </span>
@@ -534,7 +565,35 @@
     5th smallest and the 5th largest pixel are hence again 10 and 61. Thus the center
     value 12 is clipped with respect to 10 and 61 and is not changed by RemoveGrainHD.
     SmartMedian now calculates R = 1 and A(1) looks as follows:<br />
-    <table align="center" bgcolor="#cccccc" border="5" id="TABLE1" onclick="return TABLE1_onclick()">
+    <table align="center" bgcolor="#cccccc" border="5" id="      <tr><th></th><th>none</th><th>1x1</th><th>2x2</th><th>3x3</th><th>fine</th><th>coarse</th></tr>
+      <tr><td>no filter</td><td>-</td><td>24.7</td><td>24.8</td><td>24.7</td><td>30.3</td><td>30.3</td></tr>
+      <tr><td>RemoveGrain(mode=1)</td><td>50.7</td><td>35.7</td><td>24.8</td><td>24.7</td><td>31.7</td><td>30.4</td></tr>
+      <tr><td>RemoveGrain(mode=4) = Quantile(radius=1)</td><td>37.9</td><td>37.4</td><td>34.8</td><td>26.5</td><td>33.5</td><td>30.2</td></tr>
+      <tr><td>RemoveGrainHD(radius=1)</td><td>45.4</td><td>41.4</td><td>24.7</td><td>24.6</td><td>33.1</td><td>30.4</td></tr>
+      <tr><td>RemoveGrainHD()</td><td>45.2</td><td>40.4</td><td>34.5</td><td>24.6</td><td>32.3</td><td>30.7</td></tr>
+      <tr><td>RemoveGrainHD(rank=8)</td><td>39.9</td><td>38.7</td><td>36.4</td><td>24.5</td><td>33.5</td><td>30.9</td></tr>
+      <tr><td>RemoveGrainHD(radius=4)</td><td>46.1</td><td>38.7</td><td>36.7</td><td>24.7</td><td>31.4</td><td>31.0</td></tr>
+      <tr><td>Quantile()</td><td>35.0</td><td>34.8</td><td>34.4</td><td>33.6</td><td>33.0</td><td>30.5</td></tr>
+      <tr><td>Quantile(radius=5)</td><td>31.3</td><td>31.2</td><td>31.1</td><td>31.0</td><td>30.6</td><td>30.0</td></tr>
+      <tr><td>SmartMedian(radius=1)</td><td>41.2</td><td>39.7</td><td>24.7</td><td>24.6</td><td>32.9</td><td>30.2</td></tr>
+      <tr><td>SmartMedian()</td><td>40.7</td><td>38.6</td><td>34.1</td><td>24.6</td><td>32.3</td><td>30.6</td></tr>
+      <tr><td>SmartMedian(pixels=14)</td><td>37.9</td><td>37.1</td><td>35.3</td><td>24.5</td><td>32.9</td><td>30.6</td></tr>
+      <tr><td>SmartMedian(radius=5)</td><td>42.1</td><td>37.1</td><td>35.7</td><td>32.3</td><td>31.3</td><td>31.0</td></tr>
+" onclick="return       <tr><th></th><th>none</th><th>1x1</th><th>2x2</th><th>3x3</th><th>fine</th><th>coarse</th></tr>
+      <tr><td>no filter</td><td>-</td><td>24.7</td><td>24.8</td><td>24.7</td><td>30.3</td><td>30.3</td></tr>
+      <tr><td>RemoveGrain(mode=1)</td><td>50.7</td><td>35.7</td><td>24.8</td><td>24.7</td><td>31.7</td><td>30.4</td></tr>
+      <tr><td>RemoveGrain(mode=4) = Quantile(radius=1)</td><td>37.9</td><td>37.4</td><td>34.8</td><td>26.5</td><td>33.5</td><td>30.2</td></tr>
+      <tr><td>RemoveGrainHD(radius=1)</td><td>45.4</td><td>41.4</td><td>24.7</td><td>24.6</td><td>33.1</td><td>30.4</td></tr>
+      <tr><td>RemoveGrainHD()</td><td>45.2</td><td>40.4</td><td>34.5</td><td>24.6</td><td>32.3</td><td>30.7</td></tr>
+      <tr><td>RemoveGrainHD(rank=8)</td><td>39.9</td><td>38.7</td><td>36.4</td><td>24.5</td><td>33.5</td><td>30.9</td></tr>
+      <tr><td>RemoveGrainHD(radius=4)</td><td>46.1</td><td>38.7</td><td>36.7</td><td>24.7</td><td>31.4</td><td>31.0</td></tr>
+      <tr><td>Quantile()</td><td>35.0</td><td>34.8</td><td>34.4</td><td>33.6</td><td>33.0</td><td>30.5</td></tr>
+      <tr><td>Quantile(radius=5)</td><td>31.3</td><td>31.2</td><td>31.1</td><td>31.0</td><td>30.6</td><td>30.0</td></tr>
+      <tr><td>SmartMedian(radius=1)</td><td>41.2</td><td>39.7</td><td>24.7</td><td>24.6</td><td>32.9</td><td>30.2</td></tr>
+      <tr><td>SmartMedian()</td><td>40.7</td><td>38.6</td><td>34.1</td><td>24.6</td><td>32.3</td><td>30.6</td></tr>
+      <tr><td>SmartMedian(pixels=14)</td><td>37.9</td><td>37.1</td><td>35.3</td><td>24.5</td><td>32.9</td><td>30.6</td></tr>
+      <tr><td>SmartMedian(radius=5)</td><td>42.1</td><td>37.1</td><td>35.7</td><td>32.3</td><td>31.3</td><td>31.0</td></tr>
+_onclick()">
       <tr>
         <td>
         </td>
@@ -610,9 +669,9 @@
     In this case we have |A(1)| = 11 &nbsp;&gt; pixels_y. The 5th smallest element of
     A(1) is 11 and 5th largest element is 12. Thus the center pixel is clipped between
     11 and 12 and therefore remains unchanged. Neither RemoveGrainHD nor SmartMedian was able to repair the damaged
-    line. If a denoiser would repair the line, it would destroy the dark line from soutwest
+    line. If a denoiser would repair the line, it would destroy the dark line from southwest
     to northeast as well as many other dark curves through the center. Thus any denoiser
-    which would repair the line, would very likely creat artifacts in other situations.
+    which would repair the line, would very likely create artifacts in other situations.
     Let us next discuss an example, where RemoveGrainHD and SmartMedian differ substantially:<br />
     <table align="center" bgcolor="#cccccc" border="5">
       <tr>
@@ -776,7 +835,7 @@
         </td>
       </tr>
     </table>
-    We have |A(11)| = 10 = pixels_y, min(5,10) = 62 and max(5,10)=64. Thus SmartMedian
+    We have |A(11)| = 10 = pixels_y, min(5,11) = 62 and max(5,11)=64. Thus SmartMedian
     replaces the value 73 by the more reasonable value 64. The median of the entire
     box is 62. Thus in this case SmartMedian unlike RemoveGrainHD delivers similar results
     as MedianBlur and Quantile. Under rare circumstances SmartMedian may amplify noise:
@@ -946,7 +1005,8 @@
     the center pixel unchanged, because the 5th smallest element of the box is 11 and
     the 5th largest element is 90. The above situation may also happen in the case of
     very strong noise. In this case pixels_y has to be raised. Also the problem increases
-    with the radius being absent if radius_y=1. However in practice the above noise
+    with the radius. It is rare, but not absent, if radius_y=1: the center pixel 55 of the 3x3 box 90 90 90 / 90 55 54 / 10 10 10
+    is the median of its box, and SmartMedian changes it to 90. In the opinion of the author, in practice the above noise
     amplification is rare and hardly visible. If we only make a tiny change it disappears:<br />
     <table align="center" bgcolor="#cccccc" border="5">
       <tr>
@@ -1279,17 +1339,21 @@
       </tr>
     </table>
     Thus |A(22)|=13, min(6,22) = 91, max(6, 22) = 92, whence the center pixel is changed
-    to 91. Note that we have pixels_y/2 = 11/ 2 = 6, because we always round ro the
-    upside. With the default value pixels_y=10, we would have min(5,22) = 73, max(5,
-    22) = 92 and therefore no significant sharpening. RemoveGrainHD leaves the center
+    to 91. Note that we have pixels_y/2 = 11/ 2 = 6, because we always round to the
+    upside. With the default value pixels_y=10, we would have R=21, min(5,21) = 74, max(5,
+    21) = 91: the center pixel is changed to 74 and therefore there is no significant sharpening. RemoveGrainHD leaves the center
     pixel unchanged. The median of the entire box is 73. Thus if we raise pixels_y too
-    much we SmartMedian approaches more and more the ordinary median and instead of
+    much, SmartMedian approaches more and more the ordinary median and instead of
     sharpening we usually get some softening although the median never blurs (MedianBlur
     is really a misleading filter name). While SmartMedian never produces ugly <em>
       sharpening
       halos,
-    </em> it may very well creat <em>aliasing</em>. However, with the default
+    </em> it may very well create <em>aliasing</em>. However, with the default
     values for pixels_y there shouldn't be much sharpening and virtually no aliasing.
+    <p class="note"><b>Note (2026):</b> the sharpening was confirmed on softened photos: the steepest edges became 7% steeper with
+    pixels=10 (the default), 18% with pixels=11 and 25% with pixels=18, and the result was nearer to the sharp photo. With
+    pixels=25, the median, they became 6% flatter. The output is always within the range of the box, so there are no halos.</p>
+
     <br />
     <br />
     Choosing the right value for pixels_y is a rather subtle tightrope walk and requires
@@ -1306,8 +1370,8 @@
     </p>
     Final remarks:<br /><ul>
       <li>
-        If pixels_y = 2 * rank_y = 2 * urank_y, then SmartMedian always changes the center
-        pixel more than RemoveGrainHD.<br />
+        If pixels_y = 2 * rank_y = 2 * urank_y, then SmartMedian changes the center
+        pixel at least as much as RemoveGrainHD.<br />
       <li>
         SmartMedian is already very interesting if radius_y=1 (with the default value
         pixels_y=6). It would therefore be very desirable to have a much faster SSE implementation
@@ -1330,7 +1394,7 @@
       is similar to SmartMedian. However, instead of one input clip it has two. Of course,
       both clips must have same width, height, color space etc.. In SmartMedian2 there
       are now two frames at each time instance. Thus A(r) is now the set of all pixels
-      with .distance(p,c) = |p - c| &lt;= r . Here c is the value of the center pixel
+      with distance(p,c) = |p - c| &lt;= r . Here c is the value of the center pixel
       in the <em>first</em> clip and p are the pixel values (not the coordinates) of the surrounding
       boxes in both clips. Consequently SmartMedian2 behaves differently if the two clips
       are exchanged. Because A(r) depends heavily on the center value c, which is from
@@ -1353,12 +1417,10 @@
     </p>
     <p>
       SmartMedian2(input, input, pixels = 2*p, radius = r) is the same as SmartMedian(input,
-      pixels=p, radius=r). However SmartMedian2 is slower. Firstly SmartMedian2 can be
+      pixels=p, radius=r), except some pixels near the border. However SmartMedian2 is slower. Firstly SmartMedian2 can be
       used to melt together two recordings of the same source. Secondly, SmartMedian2
-      can be used together with the Delay filter from the <a href="www.AvsTimer.de.tf ">
-        AvsTimer
-        plugin
-      </a> to built recursive filters.
+      can be used together with the Delay filter from the AvsTimer
+      plugin (its site does not exist any more) to build recursive filters.
     </p>
     <h2>
       <span style="font-size: 24pt">TemporalSmartMedian</span>
@@ -1392,21 +1454,21 @@
       the rank of a pixel within a surrounding rectangular box, which has been skewed
       by another filter,
       usually a sharpening filter. To this end let us assume that we have two video frames,
-      the <em>original frame </em>and the <em>filtered frame</em>. Let c the value of
+      the <em>original frame </em>and the <em>filtered frame</em>. Let c be the value of
       a pixel in the original frame and c' be the value of the same pixel in the filtered
       frame. We denote by rank(c,r) the rank of c within a surrounding rectangular box
-      of radius r. For instance, if &nbsp;rank(c,r)=5, the c is the 5th smallest pixel
+      of radius r. For instance, if &nbsp;rank(c,r)=5, then c is the 5th smallest pixel
       of the surrounding box. Similarily we denote rank(c',r). Unlike a denoiser a good
       sharpener should not change rank significantly, i.e. we should have rank(c,r) =
-      rank(c',r). On the hand, if the sharpener creates a sharpening halo, the ranks of
-      this <em>halo pixels</em> change substantially. RankRepair tries to repair such
+      rank(c',r). On the other hand, if the sharpener creates a sharpening halo, the ranks of
+      these <em>halo pixels</em> change substantially. RankRepair tries to repair such
       artifacts. The simplest idea is to replace c' by the value d in the surrounding
       box of c', which has the same rank as c. Thus if rank(c,r)=5, then d is the 5th
-      smallest value of the surrounding box of c'. However, this choice may easily creat
+      smallest value of the surrounding box of c'. However, this choice may easily create
       new artifacts or move artifacts created by the previous filter to another place.
-      To prohibit this behavior we clip the value d with respect c and c'. Thus, if d
+      To prohibit this behavior we clip the value d with respect to c and c'. Thus, if d
       is outside the interval spanned by c and c', d is replaced by the nearest end point.
-      In this way we assure that the repaired filtered frame is always closer to the original
+      In this way we assure that the repaired filtered frame is never farther from the original
       frame than the filtered frame. Unfortunately matters are not as easy as described
       above. The main complication arises from the fact that the rank of a pixel is not
       <em>unique</em>. Especially in a large surrounding box there may be other pixels
@@ -1498,7 +1560,7 @@
           </td>
         </tr>
       </table>
-      the center pixel share its value 11 with 6 other pixels. Thus the center pixel is
+      the center pixel shares its value 11 with 6 other pixels. Thus the center pixel is
       simultaneously the 3rd, the 4th, the 5th, the 6th, the 7th, 8th and 9th smallest
       pixel. RankRepair resolves this problem in the most conservative way, i.e. minimizing
       change of the filtered frame. For more details I refer to the source code.
@@ -1511,26 +1573,92 @@
     </p>
     <p style="text-align: center">
       RankRepair(filtered, original, radius, radius_y, yradius_y, radius_u, yradius_u,
-      radius_v, yradius_v, planar)&nbsp;
+      radius_v, yradius_v, restore_chroma, planar)&nbsp;
     </p>
     Here "filtered" is the clip variable for the filtered clip and "original" is the
     clip variable for the original, unfiltered clip. The other variables are the same
     as in the other filters and describe the size of the surrounding box in the various
-    color channels.<br />
-    The following example is rather typical application of RankRepair:
+    color channels. If the boolean variable "restore_chroma" is true, then the U and V channels are not repaired but copied
+    from the clip "original" (default: false; not used for RGB).<br />
+    The following example is a rather typical application of RankRepair:
     <TABLE id="Table2" bgColor="#b6c0ca" border="1">
       <TR>
         <TD>
           <PRE>
-<pre>
-function ControlledSharpen(clip input, float amount)</pre>{ 
+function ControlledSharpen(clip input, float amount)
+{
     sharpened=sharpen(input, amount)
     return RankRepair(sharpened, input, radius=2)
 }</PRE>
         </TD>
       </TR>
     </TABLE>
-    <br />
+        <br />
+    <h2 id="measurements">
+      <span style="font-size: 24pt">Measurements (2026)</span>
+    </h2>
+    <p>
+      Three photos (1280x720, 8 bit gray) got artificial noise, the results were compared to the photos without noise: PSNR in
+      dB, higher is better. "None" shows the damage to a clean photo. The noise: 2% of the area with random spots of 1x1, 2x2 or
+      3x3 pixels; fine noise (each pixel on its own, sigma 8); coarse noise (softened, sigma 8). It is a small test with still
+      photos. It was not done with video or real film grain, and PSNR is not the same as what one sees.
+    </p>
+    <table class="data">
+      <tr><th></th><th>none</th><th>1x1</th><th>2x2</th><th>3x3</th><th>fine</th><th>coarse</th></tr>
+      <tr><td>no filter</td><td>-</td><td>24.7</td><td>24.8</td><td>24.7</td><td>30.3</td><td>30.3</td></tr>
+      <tr><td>RemoveGrain(mode=1)</td><td>50.7</td><td>35.7</td><td>24.8</td><td>24.7</td><td>31.7</td><td>30.4</td></tr>
+      <tr><td>RemoveGrain(mode=4) = Quantile(radius=1)</td><td>37.9</td><td>37.4</td><td>34.8</td><td>26.5</td><td>33.5</td><td>30.2</td></tr>
+      <tr><td>RemoveGrainHD(radius=1)</td><td>45.4</td><td>41.4</td><td>24.7</td><td>24.6</td><td>33.1</td><td>30.4</td></tr>
+      <tr><td>RemoveGrainHD()</td><td>45.2</td><td>40.4</td><td>34.5</td><td>24.6</td><td>32.3</td><td>30.7</td></tr>
+      <tr><td>RemoveGrainHD(rank=8)</td><td>39.9</td><td>38.7</td><td>36.4</td><td>24.5</td><td>33.5</td><td>30.9</td></tr>
+      <tr><td>RemoveGrainHD(radius=4)</td><td>46.1</td><td>38.7</td><td>36.7</td><td>24.7</td><td>31.4</td><td>31.0</td></tr>
+      <tr><td>Quantile()</td><td>35.0</td><td>34.8</td><td>34.4</td><td>33.6</td><td>33.0</td><td>30.5</td></tr>
+      <tr><td>Quantile(radius=5)</td><td>31.3</td><td>31.2</td><td>31.1</td><td>31.0</td><td>30.6</td><td>30.0</td></tr>
+      <tr><td>SmartMedian(radius=1)</td><td>41.2</td><td>39.7</td><td>24.7</td><td>24.6</td><td>32.9</td><td>30.2</td></tr>
+      <tr><td>SmartMedian()</td><td>40.7</td><td>38.6</td><td>34.1</td><td>24.6</td><td>32.3</td><td>30.6</td></tr>
+      <tr><td>SmartMedian(pixels=14)</td><td>37.9</td><td>37.1</td><td>35.3</td><td>24.5</td><td>32.9</td><td>30.6</td></tr>
+      <tr><td>SmartMedian(radius=5)</td><td>42.1</td><td>37.1</td><td>35.7</td><td>32.3</td><td>31.3</td><td>31.0</td></tr>
+    </table>
+    <ul>
+      <li>The basic idea of the introduction is right: RemoveGrain(mode=1) and RemoveGrainHD(radius=1) cannot remove 2x2
+        spots, RemoveGrainHD() can. RemoveGrain(mode=4) removes them as well, but it changes much more of a clean photo.</li>
+      <li>3x3 spots are <em>not</em> removed by the default values, see the note about the spots at RemoveGrainHD. A rank over 9 is needed (SmartMedian: pixels over 18), or Quantile,
+        which takes much more of the detail with it.</li>
+      <li>For isolated pixels and fine noise radius 1 is better than radius 2. High resolution alone is no reason for a larger
+        radius, the size of the spots is.</li>
+      <li>Coarse noise is hardly reduced by any of the purely spatial filters.</li>
+      <li>Quantile with a large radius is destructive, as the author says.</li>
+      <li>With the default values SmartMedian was not better than RemoveGrainHD, and the size of the results as JPEG was
+        about the same with fine (185 and 188 kB) and coarse noise (170 and 169 kB).</li>
+    </ul>
+    <p>
+      The temporal filters, with 0 to 8 pixels of motion per frame:
+    </p>
+    <table class="data">
+      <tr><th>noise</th><th>filter</th><th>0</th><th>1</th><th>2</th><th>4</th><th>8</th></tr>
+      <tr><td>2x2</td><td>RemoveGrainHD()</td><td>34.2</td><td>34.4</td><td>34.5</td><td>34.2</td><td>34.6</td></tr>
+      <tr><td>2x2</td><td>TemporalRemoveGrainHD(radius=1)</td><td>40.8</td><td>39.8</td><td>37.2</td><td>35.2</td><td>33.3</td></tr>
+      <tr><td>2x2</td><td>TemporalRemoveGrainHD()</td><td>39.6</td><td>39.6</td><td>39.0</td><td>37.1</td><td>35.4</td></tr>
+      <tr><td>2x2</td><td>TemporalRemoveGrainHD(radius=4)</td><td>38.1</td><td>38.2</td><td>38.0</td><td>37.8</td><td>35.8</td></tr>
+      <tr><td>2x2</td><td>TemporalSmartMedian()</td><td>37.9</td><td>37.7</td><td>37.3</td><td>35.6</td><td>34.2</td></tr>
+      <tr><td>3x3</td><td>RemoveGrainHD()</td><td>24.6</td><td>24.7</td><td>24.7</td><td>24.8</td><td>24.7</td></tr>
+      <tr><td>3x3</td><td>TemporalRemoveGrainHD(radius=1)</td><td>32.6</td><td>32.5</td><td>31.8</td><td>31.0</td><td>30.3</td></tr>
+      <tr><td>3x3</td><td>TemporalRemoveGrainHD()</td><td>35.5</td><td>35.5</td><td>35.5</td><td>33.9</td><td>33.5</td></tr>
+      <tr><td>3x3</td><td>TemporalRemoveGrainHD(radius=4)</td><td>37.1</td><td>36.8</td><td>37.3</td><td>36.5</td><td>35.2</td></tr>
+      <tr><td>3x3</td><td>TemporalSmartMedian()</td><td>34.9</td><td>34.9</td><td>34.8</td><td>33.2</td><td>32.8</td></tr>
+      <tr><td>fine</td><td>RemoveGrainHD()</td><td>32.1</td><td>32.1</td><td>32.1</td><td>32.1</td><td>32.1</td></tr>
+      <tr><td>fine</td><td>TemporalRemoveGrainHD(radius=1)</td><td>34.4</td><td>34.2</td><td>33.2</td><td>32.3</td><td>31.4</td></tr>
+      <tr><td>fine</td><td>TemporalRemoveGrainHD()</td><td>32.5</td><td>32.5</td><td>32.5</td><td>31.9</td><td>31.6</td></tr>
+      <tr><td>fine</td><td>TemporalRemoveGrainHD(radius=4)</td><td>31.4</td><td>31.4</td><td>31.4</td><td>31.4</td><td>31.1</td></tr>
+      <tr><td>fine</td><td>TemporalSmartMedian()</td><td>32.7</td><td>32.7</td><td>32.6</td><td>31.9</td><td>31.6</td></tr>
+    </table>
+    <ul>
+      <li>The robustness against motion is right: the larger the radius, the smaller the loss. The price is less denoising of
+        fine noise.</li>
+      <li>Spots: TemporalRemoveGrainHD with radius 2 or more was better than RemoveGrainHD, also with 8 pixels
+        of motion. Fine noise: it was better only up to 4 pixels of motion with radius 1, up to 2 pixels with radius 2, and
+        not at all with radius 4.</li>
+    </ul>
     <h2>
       <span style="font-size: 24pt">Changelog</span>
     </h2>
@@ -1558,6 +1686,21 @@ function ControlledSharpen(clip input, float amount)</pre>{
       <li>
         <strong>Version 0.7</strong> (2021.02.25) : (pinterf)<br>
         Add Y8, YV16, YV411, YV24, Planar RGB support
+      </li>
+      <li>
+        <strong>Version 0.8</strong> (not released yet) : (pinterf)<br>
+        Add 10-16 bit and 32 bit float support, YUV 4:4:0 and 4:1:0<br>
+        Quantile, RemoveGrainHD: SSE2 and AVX2 up to radius 6, new parameter "opt"<br>
+        YUY2 and packed RGB give an error, also with planar=true. "planar" has no function any more<br>
+        YUVA, YA: processed correctly; the alpha plane is copied (planar RGBA as well)<br>
+        Fix: TemporalSmartMedian, SmartMedian2: pixels_y was used for U, pixels_u for V, pixels_v was ignored<br>
+        Fix: RankRepair with restore_chroma=true: random pixels at the right and the bottom edge, possible crash<br>
+        Fix: default rank and pixels if only yradius_y, yradius_u or yradius_v was given<br>
+        Fix: wrong ranks for very large boxes<br>
+        Fix: weight is limited to 0..100<br>
+        Planes smaller than the box are processed<br>
+        Pass frame properties, MT mode: MT_NICE_FILTER<br>
+        Documentation: statements tested, errors corrected, measurements added
       </li>
     </ul>
   </body>
