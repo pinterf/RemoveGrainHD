@@ -1940,7 +1940,7 @@ public:
             {
               int k = x * y;
               if (_limit[i] == boxsize2) k = (k + 1) / 2;
-              else if ((k = ((k * _limit[i]) + boxsize2) / boxsize) == 0) ++k;
+              else if ((k = (int)(((int64_t)k * _limit[i] + boxsize2) / boxsize)) == 0) ++k;
               limits[i][x][y] = k;
             } while (++y <= yr);
           } while (++x <= xr);
@@ -2128,10 +2128,10 @@ public:
           {
             int k;
             int cboxsize = x * y;
-            if ((k = (cboxsize * _llimit[i] + boxsize2) / boxsize) == 0) ++k;
+            if ((k = (int)(((int64_t)cboxsize * _llimit[i] + boxsize2) / boxsize)) == 0) ++k;
             llimits[i][x][y] = k;
             int m;
-            if ((m = (cboxsize * _ulimit[i] + boxsize2) / boxsize) == 0) ++m;
+            if ((m = (int)(((int64_t)cboxsize * _ulimit[i] + boxsize2) / boxsize)) == 0) ++m;
             if ((ulimits[i][x][y] = cboxsize - m - k) < 0) ulimits[i][x][y] = -1;
           } while (++y <= yr);
         } while (++x <= xr);
@@ -2314,10 +2314,10 @@ public:
           {
             int k;
             int cboxsize = x * y;
-            if ((k = (cboxsize * _llimit[i] + boxsize2) / boxsize) <= 0) k = 1;
+            if ((k = (int)(((int64_t)cboxsize * _llimit[i] + boxsize2) / boxsize)) <= 0) k = 1;
             llimits[i][x][y] = k;
             int m;
-            if ((m = (cboxsize * _ulimit[i] + boxsize2) / boxsize) == 0) ++m;
+            if ((m = (int)(((int64_t)cboxsize * _ulimit[i] + boxsize2) / boxsize)) == 0) ++m;
             if ((ulimits[i][x][y] = factor * cboxsize - m - k) < 0) ulimits[i][x][y] = -1;
           } while (++y <= yr);
         } while (++x <= xr);
@@ -2481,7 +2481,7 @@ public:
             do
             {
               int k = x * y;
-              if ((k = ((k * _limit[i]) + boxsize2) / boxsize) == 0) ++k;
+              if ((k = (int)(((int64_t)k * _limit[i] + boxsize2) / boxsize)) == 0) ++k;
               limits[i][x][y] = k;
             } while (++y <= yr);
           } while (++x <= xr);
@@ -2642,7 +2642,7 @@ public:
             do
             {
               int k = x * y;
-              if ((k = ((k * _limit[i]) + boxsize2) / boxsize) == 0) ++k;
+              if ((k = (int)(((int64_t)k * _limit[i] + boxsize2) / boxsize)) == 0) ++k;
               limits[i][x][y] = k;
             } while (++y <= yr);
           } while (++x <= xr);
