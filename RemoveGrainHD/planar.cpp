@@ -68,6 +68,14 @@ PlanarAccess::PlanarAccess(const VideoInfo& vi)
 
   // number of planes -1
   planes = grey ? 0 : 2;
+
+  has_alpha = vi.IsPlanar() && (vi.IsYUVA() || vi.IsPlanarRGBA() || vi.NumComponents() == 2); // 2: YA
+}
+
+void PlanarAccess::CopyAlpha(PVideoFrame& dst, PVideoFrame& src)
+{
+  if (has_alpha)
+    BitBlt(dst->GetWritePtr(PLANAR_A), dst->GetPitch(PLANAR_A), src->GetReadPtr(PLANAR_A), src->GetPitch(PLANAR_A), src->GetRowSize(PLANAR_A), src->GetHeight(PLANAR_A));
 }
 
 void BitBlt(uint8_t* dstp, int dst_pitch, const uint8_t* srcp, int src_pitch, int row_size, int height)

@@ -21,6 +21,7 @@ public:
   int width[3];
   int height[3];
   int planes;
+  bool has_alpha;
 
   inline int GetPitch(PVideoFrame& frame, int i)
   {
@@ -36,6 +37,9 @@ public:
   {
     return  (this->*_GetWritePtr)(frame.operator ->(), i);
   }
+
+  // copies the alpha plane, if there is any
+  void CopyAlpha(PVideoFrame& dst, PVideoFrame& src);
 
   PlanarAccess(const VideoInfo& vi);
 };

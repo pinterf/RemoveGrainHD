@@ -1865,6 +1865,8 @@ class SingleQuantile : public GenericVideoFilter, public PlanarAccess
     PVideoFrame df = env->NewVideoFrame(vi);
     PVideoFrame sf = child->GetFrame(n, env);
 
+    CopyAlpha(df, sf);
+
     int i = planes;
     do
     {
@@ -2071,6 +2073,8 @@ class RemoveGrainHD : public GenericVideoFilter, public PlanarAccess
     unsigned  profile[3];
 #endif
 
+    CopyAlpha(df, df0);
+
     int i = planes;
     do
     {
@@ -2239,6 +2243,8 @@ class TemporalRemoveGrainHD : public GenericVideoFilter, public PlanarAccess
 #ifdef  PROFILE_VERSION
       unsigned  profile[3];
 #endif
+
+      CopyAlpha(df, df0);
 
       int i = planes;
       do
@@ -2423,6 +2429,8 @@ class TemporalSmartMedian : public GenericVideoFilter, public PlanarAccess
     PVideoFrame sf0 = child->GetFrame(n, env);
     PVideoFrame sf2 = child->GetFrame(n + 1, env);
 
+    CopyAlpha(df, sf0);
+
     int i = planes;
     do
     {
@@ -2584,6 +2592,8 @@ class SmartMedian2 : public GenericVideoFilter, public PlanarAccess
     PVideoFrame df = env->NewVideoFrame(vi);
     PVideoFrame sf1 = child2->GetFrame(n, env);
     PVideoFrame sf0 = child->GetFrame(n, env);
+
+    CopyAlpha(df, sf0);
 
     int i = planes;
     do
@@ -2758,6 +2768,8 @@ class RankRepair : public GenericVideoFilter, public PlanarAccess
     PVideoFrame sf0 = child2->GetFrame(n, env);
     PVideoFrame sf1 = child->GetFrame(n, env);
 
+    CopyAlpha(df, sf1);
+
     int i = planes;
     do
     {
@@ -2806,7 +2818,7 @@ public:
         }
       }
     } while (--i >= 0);
-    if (vi.IsYUV() && _restore_chroma)
+    if ((vi.IsYUV() || vi.IsYUVA()) && _restore_chroma)
     {
       pfunction[1] = pfunction[2] = restore_chroma;
       // whole plane copy: not the size reduced by the box
