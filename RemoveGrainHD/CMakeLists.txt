@@ -6,6 +6,11 @@ endif()
 
 include("Files.cmake")
 
+# Each instruction set has its own files
+if(ENABLE_INTEL_SIMD)
+  set_source_files_properties("rghd_kernels_avx2.cpp" PROPERTIES COMPILE_OPTIONS "-mavx2")
+endif()
+
 add_library(${PluginName} SHARED ${RemoveGrainHD_Sources})
 
 set_target_properties(${PluginName} PROPERTIES "OUTPUT_NAME" "${PluginName}")
@@ -26,7 +31,8 @@ target_include_directories(${PluginName} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inc
 
 # Core test program: the cores without the AviSynth front end (no avisynth.h include directory)
 if(RGHD_BUILD_TESTS)
-  add_executable(rghd_core_test "${CMAKE_CURRENT_SOURCE_DIR}/../tests/core_test.cpp" "rghd_core.cpp" "rghd_core.h")
+  add_executable(rghd_core_test "${CMAKE_CURRENT_SOURCE_DIR}/../tests/core_test.cpp"
+    "rghd_core.cpp" "rghd_simd.cpp" "rghd_network.cpp" "rghd_kernels_sse2.cpp" "rghd_kernels_avx2.cpp")
   target_include_directories(rghd_core_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 endif()
 

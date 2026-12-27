@@ -18,6 +18,18 @@
     <ClCompile Include="rghd_core.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="rghd_kernels_avx2.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="rghd_kernels_sse2.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="rghd_network.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="rghd_simd.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="RemoveGrainHD.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -27,6 +39,15 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="rghd_core.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="rghd_kernels.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="rghd_network.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="rghd_simd.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

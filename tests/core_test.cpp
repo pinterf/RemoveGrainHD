@@ -8,6 +8,7 @@
 // AddressSanitizer / UBSan run: configure with -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer".
 
 #include "rghd_core.h"
+#include "rghd_simd.h"
 
 #include <algorithm>
 #include <array>
@@ -175,10 +176,75 @@ struct Result {
   }
 };
 
+// The SIMD versions have the same output as the C version, bit by bit
+struct SimdResult {
+  const char* name;
+  Cpu cpu;
+  int outputs = 0;
+  int bad = 0;
+
+  void check(const Plane& out, const Plane& reference, const Window& window) {
+    bool same = true;
+    for (int y = 0; y < out.height; ++y)
+      same = same && memcmp(out.address(0, y), reference.address(0, y), (size_t)out.width * out.sample_size) == 0;
+    ++outputs;
+    if (!same && ++bad <= 5)
+      printf("  %s: differs from C, %dx%d, %d bits, radius %d %d\n", name, out.width, out.height, out.bits, window.xradius, window.yradius);
+  }
+};
+
+bool has_cpu(Cpu cpu) {
+#ifdef INTEL_INTRINSICS
+  return cpu == Cpu::AVX2 ? __builtin_cpu_supports("avx2") : __builtin_cpu_supports("sse2");
+#else
+  (void)cpu;
+  return false;
+#endif
+}
+
+void test_simd(SimdResult& result, int rounds) {
+  if (!has_cpu(result.cpu))
+    return;
+  for (int round = 0; round < rounds; ++round) {
+    const int width = random_int(1, 150), height = random_int(1, 20);
+    const int bits = std::array<int, 4>{ 8, 10, 16, 32 }[round / 4 % 4];
+    const Format format{ width, height, bits };
+    const int max_radius = round % 32 < 31 ? 4 : 6; // the large networks take a while to make
+    const Window window{ random_int(1, max_radius), random_int(1, max_radius) };
+    Plane src = random_plane(width, height, bits, round % 4);
+    Plane center = random_plane(width, height, bits, round % 4);
+    if (bits == 32 && random_int(0, 1)) // any bits: NaN, infinity, -0 and denormals as well
+      for (Plane* p : { &src, &center })
+        for (int i = 0; i < width * height / 4; ++i) {
+          const uint32_t special[] = { 0x80000000u, 0, 0x7f800000u, 0xff800000u, 0x7fc00000u, 0xffc00001u, 1, (uint32_t)random_int(0, 65535) * 65537u };
+          memcpy(p->address(random_int(0, width - 1), random_int(0, height - 1)), &special[random_int(0, 7)], 4);
+        }
+    Plane out(width, height, bits), reference(width, height, bits);
+
+    const int size = full_size(window);
+    const int rank = random_int(0, 3) ? random_int(1, size) : (size + 1) / 2;
+    if (const auto filter = SimdRankFilter::create_quantile(window, bits, rank, result.cpu)) {
+      filter->process(out.dst(), src.src(), src.src(), format);
+      quantile(reference.dst(), src.src(), format, window, rank);
+      result.check(out, reference, window);
+    }
+
+    const int lower = random_int(0, 5) ? random_int(1, size) : -random_int(0, 5);
+    const int upper = random_int(0, 1) ? std::max(lower, 1) : random_int(1, size + 5);
+    if (const auto filter = SimdRankFilter::create_rank_limit(window, bits, lower, upper, result.cpu)) {
+      filter->process(out.dst(), center.src(), src.src(), format);
+      rank_limit(reference.dst(), center.src(), Sources{ { src.src() }, 1, 1 }, format, window, lower, upper);
+      result.check(out, reference, window);
+    }
+  }
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
   const int rounds = argc > 1 ? atoi(argv[1]) : 4000;
+  if (argc > 2)
+    rng.seed((uint32_t)atoi(argv[2]));
   Result results[] = { { "quantile" }, { "rank_limit" }, { "smart_median" }, { "rank_repair" } };
 
   for (int round = 0; round < rounds; ++round) {
@@ -242,7 +308,15 @@ int main(int argc, char** argv) {
     });
   }
 
+  SimdResult simd_results[] = { { "SSE2", Cpu::SSE2 }, { "AVX2", Cpu::AVX2 } };
+  for (SimdResult& r : simd_results)
+    test_simd(r, rounds);
+
   int bad = 0;
+  for (const SimdResult& r : simd_results) {
+    printf("%-14s %d outputs, %d differ from C%s\n", r.name, r.outputs, r.bad, r.outputs ? "" : " (not available)");
+    bad += r.bad;
+  }
   for (const Result& r : results) {
     printf("%-14s %d outputs, %d differ from the reference, hash %016" PRIx64 "\n", r.name, r.outputs, r.bad, r.hash);
     bad += r.bad;

@@ -63,11 +63,14 @@ struct Sources {
 
 // Ranks are given for the whole window, from 1 to window size * Sources::factor()
 
+// rank, scaled down from a window of full_size positions to one of 'size'; 0 is rounded up to 1
+int scale_rank(int64_t size, int rank, int64_t full_size);
+
 // dst = the value with the given rank; rank 1 is the minimum
 void quantile(const DstPlane& dst, const SrcPlane& src, const Format& format, const Window& window, int rank);
 
 // dst = center, limited to the values with rank 'rank' (from below) and 'urank' (from above).
-// If they cross, the result is the value with 'rank'. rank < 0: no lower limit.
+// If they cross, the result is the value with 'rank'. rank < -1: no lower limit, 0 and -1 count as 1.
 void rank_limit(const DstPlane& dst, const SrcPlane& center, const Sources& src, const Format& format,
   const Window& window, int rank, int urank);
 

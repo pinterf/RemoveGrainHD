@@ -30,6 +30,17 @@ namespace rghd {
 
 namespace {
 
+// The tricks of the histograms:
+// - The window slides: one column comes in, one goes out, so the time grows with the radius, not with the window size.
+// - The result of the pixel before is the starting point (the "level"): neighbours are similar, the next one is near.
+//   The number of values up to the level is kept up to date, so nothing has to be counted from zero.
+// - 9 to 16 bits: 65536 counters, nearly all of them 0. Sums of 32 and 1024 counters skip over the empty ranges, or
+//   one bit for each value and for each group of 32 values tells which is the next present one.
+// - Float has no countable values. Those in the rows of the window are numbered by their order, the histogram counts
+//   the numbers. The rows are kept in sorted order: only the new row is sorted, then it is merged.
+//   This is no gain for integers: they are numbers already, the sorting would only cost time.
+// - Quantile and RemoveGrainHD with a small radius do not need a histogram at all: see rghd_simd.cpp.
+
 // Weight 1 as a type: the usual case has its own, faster inner loop
 using One = std::integral_constant<int, 1>;
 
@@ -619,12 +630,6 @@ int64_t window_size(const Window& window) {
   return (2 * (int64_t)window.xradius + 1) * (2 * (int64_t)window.yradius + 1);
 }
 
-// rank, scaled down to a window of 'size' positions; 0 is rounded up to 1
-int scale_rank(int64_t size, int rank, int64_t full_size) {
-  const int k = (int)((size * rank + (full_size + 1) / 2) / full_size);
-  return k == 0 ? 1 : k;
-}
-
 // Moves the window over the plane, row by row. y is a row index of 'Rows'. The filter gets
 //   start_rows(rows, max_cols)  the height of the window has changed
 //   add(x, y, rows)             the window gets column x, from row y
@@ -851,6 +856,11 @@ void process(const DstPlane& dst, const SrcPlane* src, int count, const Format& 
 }
 
 } // namespace
+
+int scale_rank(int64_t size, int rank, int64_t full_size) {
+  const int k = (int)((size * rank + (full_size + 1) / 2) / full_size);
+  return k == 0 ? 1 : k;
+}
 
 void quantile(const DstPlane& dst, const SrcPlane& src, const Format& format, const Window& window, int rank) {
   process(dst, &src, 1, format, window, [&](const auto& planes, int size, auto) {

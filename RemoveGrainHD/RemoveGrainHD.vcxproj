@@ -53,6 +53,7 @@
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <AdditionalIncludeDirectories>.\include\</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>INTEL_INTRINSICS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <ConformanceMode>true</ConformanceMode>
       <Optimization>MaxSpeed</Optimization>
@@ -79,10 +80,19 @@
   <ItemGroup>
     <ClCompile Include="RemoveGrainHD.cpp" />
     <ClCompile Include="rghd_core.cpp" />
+    <ClCompile Include="rghd_kernels_avx2.cpp">
+      <EnableEnhancedInstructionSet>AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
+    </ClCompile>
+    <ClCompile Include="rghd_kernels_sse2.cpp" />
+    <ClCompile Include="rghd_network.cpp" />
+    <ClCompile Include="rghd_simd.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\avisynth.h" />
     <ClInclude Include="rghd_core.h" />
+    <ClInclude Include="rghd_kernels.h" />
+    <ClInclude Include="rghd_network.h" />
+    <ClInclude Include="rghd_simd.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="documentation\RemoveGrainHD.htm" />
