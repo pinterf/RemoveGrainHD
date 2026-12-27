@@ -2350,6 +2350,8 @@ AVSValue __cdecl CreateTemporalRemoveGrainHD(AVSValue args, void* user_data, ISc
   int xradius[3], yradius[3], llimit[3], ulimit[3];
   int radius = args[RADIUS].AsInt(DEFAULT_RADIUS);
   int weight = args[WEIGHT].AsInt(1);
+  if (weight < 0) weight = 0;
+  if (weight > 100) weight = 100;
   int factor = 2 + weight;
   int limit = args[RANK].AsInt(factor * (2 * radius + 1));
 
