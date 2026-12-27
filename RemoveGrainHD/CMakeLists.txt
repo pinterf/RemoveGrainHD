@@ -32,7 +32,8 @@ target_include_directories(${PluginName} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inc
 # Core test program: the cores without the AviSynth front end (no avisynth.h include directory)
 if(RGHD_BUILD_TESTS)
   add_executable(rghd_core_test "${CMAKE_CURRENT_SOURCE_DIR}/../tests/core_test.cpp"
-    "rghd_core.cpp" "rghd_simd.cpp" "rghd_network.cpp" "rghd_kernels_sse2.cpp" "rghd_kernels_avx2.cpp")
+    "rghd_core.cpp" "rghd_simd.cpp" "rghd_network.cpp" "rghd_kernels_sse2.cpp" "rghd_kernels_avx2.cpp"
+    "rghd_kernels_neon.cpp")
   target_include_directories(rghd_core_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 endif()
 

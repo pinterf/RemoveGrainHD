@@ -24,7 +24,7 @@
 
 namespace rghd {
 
-enum class Cpu { C, SSE2, AVX2 };
+enum class Cpu { C, SSE2, AVX2, NEON };
 
 // Functions for one sample type and instruction set. Sizes are in bytes, multiples of vector_size; no alignment is needed.
 // The networks work on 8 and 16 bit unsigned integers, and on 32 bit signed integers in the place of floats: these keys
@@ -43,6 +43,9 @@ struct SimdKernels {
 const SimdKernels& get_kernels_sse2(int bits);
 const SimdKernels& get_kernels_avx2(int bits);
 #endif
+#ifdef NEON_INTRINSICS
+const SimdKernels& get_kernels_neon(int bits);
+#endif
 
 // quantile or rank_limit of one plane with fixed parameters. The output is the same as that of the C version.
 class SimdRankFilter {
@@ -55,7 +58,7 @@ class SimdRankFilter {
 
   SimdRankFilter(const Window& window, int bits, bool is_quantile, int rank, int urank, const SimdKernels& kernels);
 
-  bool is_faster(Cpu cpu) const; // than the C version
+  bool is_faster() const; // than the C version
 
   void process_core(const DstPlane& dst, const SrcPlane& center, const SrcPlane& src, const Format& format) const;
   void process_borders(const DstPlane& dst, const SrcPlane& center, const SrcPlane& src, const Format& format) const;

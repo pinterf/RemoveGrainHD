@@ -195,7 +195,9 @@ struct SimdResult {
 
 bool has_cpu(Cpu cpu) {
 #ifdef INTEL_INTRINSICS
-  return cpu == Cpu::AVX2 ? __builtin_cpu_supports("avx2") : __builtin_cpu_supports("sse2");
+  return cpu == Cpu::AVX2 ? __builtin_cpu_supports("avx2") : cpu == Cpu::SSE2 && __builtin_cpu_supports("sse2");
+#elif defined(NEON_INTRINSICS)
+  return cpu == Cpu::NEON;
 #else
   (void)cpu;
   return false;
@@ -308,7 +310,7 @@ int main(int argc, char** argv) {
     });
   }
 
-  SimdResult simd_results[] = { { "SSE2", Cpu::SSE2 }, { "AVX2", Cpu::AVX2 } };
+  SimdResult simd_results[] = { { "SSE2", Cpu::SSE2 }, { "AVX2", Cpu::AVX2 }, { "NEON", Cpu::NEON } };
   for (SimdResult& r : simd_results)
     test_simd(r, rounds);
 

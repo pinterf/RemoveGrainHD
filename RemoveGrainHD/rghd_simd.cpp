@@ -51,15 +51,20 @@ const SimdKernels* get_kernels(int bits, Cpu cpu) {
   if (cpu == Cpu::SSE2)
     return &get_kernels_sse2(bits);
 #endif
+#ifdef NEON_INTRINSICS
+  if (cpu == Cpu::NEON)
+    return &get_kernels_neon(bits);
+#endif
   (void)bits;
   (void)cpu;
   return nullptr;
 }
 
-// Limits, from speed measurements (1920x1080, ClangCL). The size of a network grows faster than the window,
+// Limits, from speed measurements (1920x1080, ClangCL; Raspberry Pi 5, GCC). The size of a network grows faster than the window,
 // the time of the histogram grows only with the radius.
 constexpr int MAX_RADIUS = 6;
-constexpr int MAX_STEPS_SSE2_8 = 500; // the 8 bit histogram is faster than a larger network; about radius 5
+// SSE2 and NEON: the 8 bit histogram is faster than a larger network; about radius 5
+constexpr int MAX_STEPS_128_BIT_8 = 500;
 
 bool has_network(const Window& window) {
   return std::max(window.xradius, window.yradius) <= MAX_RADIUS;
@@ -102,8 +107,8 @@ SimdRankFilter::SimdRankFilter(const Window& _window, int _bits, bool _is_quanti
   : window(_window), bits(_bits), is_quantile(_is_quantile), rank(_rank), urank(_urank), kernels(_kernels),
   network(2 * window.xradius + 1, 2 * window.yradius + 1, network_ranks(window, is_quantile, rank, urank)) {}
 
-bool SimdRankFilter::is_faster(Cpu cpu) const {
-  return cpu != Cpu::SSE2 || bits != 8 || network.step_count() <= MAX_STEPS_SSE2_8;
+bool SimdRankFilter::is_faster() const {
+  return kernels.vector_size != 16 || bits != 8 || network.step_count() <= MAX_STEPS_128_BIT_8;
 }
 
 std::unique_ptr<SimdRankFilter> SimdRankFilter::create_quantile(const Window& window, int bits, int rank, Cpu cpu) {
@@ -111,7 +116,7 @@ std::unique_ptr<SimdRankFilter> SimdRankFilter::create_quantile(const Window& wi
   if (!kernels || !has_network(window))
     return nullptr;
   std::unique_ptr<SimdRankFilter> filter(new SimdRankFilter(window, bits, true, rank, 0, *kernels));
-  return filter->is_faster(cpu) ? std::move(filter) : nullptr;
+  return filter->is_faster() ? std::move(filter) : nullptr;
 }
 
 std::unique_ptr<SimdRankFilter> SimdRankFilter::create_rank_limit(const Window& window, int bits, int rank, int urank, Cpu cpu) {
@@ -119,7 +124,7 @@ std::unique_ptr<SimdRankFilter> SimdRankFilter::create_rank_limit(const Window& 
   if (!kernels || !has_network(window))
     return nullptr;
   std::unique_ptr<SimdRankFilter> filter(new SimdRankFilter(window, bits, false, rank, urank, *kernels));
-  return filter->is_faster(cpu) ? std::move(filter) : nullptr;
+  return filter->is_faster() ? std::move(filter) : nullptr;
 }
 
 void SimdRankFilter::process(const DstPlane& dst, const SrcPlane& center, const SrcPlane& src, const Format& format) const {

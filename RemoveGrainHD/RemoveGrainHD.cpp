@@ -151,16 +151,22 @@ protected:
       env->ThrowError("%s: input clip too short", name);
   }
 
-  // opt: 0 = the best one of the processor, 1 = C, 2 or 3 = SSE2, 4 = AVX2 (if the processor has it)
+  // opt: 0 = the best one of the processor, 1 = C, 2 or 3 = SSE2, 4 = AVX2 (if the processor has it).
+  // ARM: 1 = C, else NEON
   Cpu select_cpu(int opt, IScriptEnvironment* env) const {
     if (opt < 0 || opt > 4)
       env->ThrowError("%s: opt must be 0 to 4", name);
     const int flags = env->GetCPUFlags();
+#ifdef NEON_INTRINSICS
+    // other processors use the same bits for other features
+    return opt != 1 && (flags & CPUF_ARM_NEON) ? Cpu::NEON : Cpu::C;
+#else
     if ((opt == 0 || opt == 4) && (flags & CPUF_AVX2))
       return Cpu::AVX2;
     if (opt != 1 && (flags & CPUF_SSE2))
       return Cpu::SSE2;
     return Cpu::C;
+#endif
   }
 
   // The SIMD version for each plane which has a window: create(params)
