@@ -11,9 +11,14 @@ Forum: https://forum.doom9.org/showthread.php?t=129539
 
 Build instructions
 ==================
-## Visual Studio 2019: 
+## Visual Studio 2026
 
-use IDE
+Open `RemoveGrainHD.slnx`. Configurations, for Win32 and x64:
+
+* `Release`: MSVC, v145 toolset
+* `Rel_Clang`: LLVM (ClangCL), the component "C++ Clang tools for Windows" is needed
+
+Output: `Build\<platform>\<configuration>\RemoveGrainHD.dll`
 
 ## Windows GCC
 

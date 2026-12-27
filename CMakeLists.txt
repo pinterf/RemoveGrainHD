@@ -45,7 +45,7 @@ endif()
 IF( MSVC )  # Check for Visual Studio
   # We do not allow creating Visual Studio solutions, existing .sln file contains 
   # all x86/x64 versions of MSVC and LLVM builds.
-  MESSAGE(FATAL_ERROR "Please use the existing sln file both for MS VC and also for LLVM toolset in VS")
+  MESSAGE(FATAL_ERROR "Use RemoveGrainHD.slnx (Visual Studio 2026) both for MSVC and ClangCL")
   # anyway we keep all things below
   # ** not tested **
 
