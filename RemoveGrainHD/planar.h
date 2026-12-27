@@ -22,6 +22,7 @@ public:
   int height[3];
   int planes;
   bool has_alpha;
+  bool has_at_least_v8; // frame property support
 
   inline int GetPitch(PVideoFrame& frame, int i)
   {
@@ -41,7 +42,10 @@ public:
   // copies the alpha plane, if there is any
   void CopyAlpha(PVideoFrame& dst, PVideoFrame& src);
 
-  PlanarAccess(const VideoInfo& vi);
+  // new frame with the frame properties of src
+  PVideoFrame NewFrame(const VideoInfo& vi, PVideoFrame& src, IScriptEnvironment* env);
+
+  PlanarAccess(const VideoInfo& vi, IScriptEnvironment* env);
 };
 
 void BitBlt(uint8_t* dstp, int dst_pitch, const uint8_t* srcp, int src_pitch, int row_size, int height);

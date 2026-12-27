@@ -39,8 +39,12 @@ BYTE* __stdcall PlanarAccess::RGB_GetWritePtr(VideoFrame* frame, int i)
   return  frame->GetWritePtr(planeRGB[i]);
 }
 
-PlanarAccess::PlanarAccess(const VideoInfo& vi)
+PlanarAccess::PlanarAccess(const VideoInfo& vi, IScriptEnvironment* env)
 {
+  has_at_least_v8 = true;
+  try { env->CheckVersion(8); }
+  catch (const AvisynthError&) { has_at_least_v8 = false; }
+
   // Packed formats (YUY2, RGB24, RGB32...) are rejected by the filters
   width[0] = vi.width;
   height[0] = vi.height;
@@ -70,6 +74,11 @@ PlanarAccess::PlanarAccess(const VideoInfo& vi)
   planes = grey ? 0 : 2;
 
   has_alpha = vi.IsPlanar() && (vi.IsYUVA() || vi.IsPlanarRGBA() || vi.NumComponents() == 2); // 2: YA
+}
+
+PVideoFrame PlanarAccess::NewFrame(const VideoInfo& vi, PVideoFrame& src, IScriptEnvironment* env)
+{
+  return has_at_least_v8 ? env->NewVideoFrameP(vi, &src) : env->NewVideoFrame(vi);
 }
 
 void PlanarAccess::CopyAlpha(PVideoFrame& dst, PVideoFrame& src)
