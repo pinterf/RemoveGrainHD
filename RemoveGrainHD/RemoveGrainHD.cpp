@@ -18,15 +18,19 @@
 
 #include "avisynth.h"
 #include "rghd_core.h"
+#include "rghd_simd.h"
 
 #include <algorithm>
 #include <array>
 #include <climits>
 #include <cstdint>
+#include <memory>
 
+using rghd::Cpu;
 using rghd::DstPlane;
 using rghd::Format;
 using rghd::Sources;
+using rghd::SimdRankFilter;
 using rghd::SrcPlane;
 using rghd::Window;
 
@@ -147,6 +151,30 @@ protected:
       env->ThrowError("%s: input clip too short", name);
   }
 
+  // opt: 0 = the best one of the processor, 1 = C, 2 or 3 = SSE2, 4 = AVX2 (if the processor has it)
+  Cpu select_cpu(int opt, IScriptEnvironment* env) const {
+    if (opt < 0 || opt > 4)
+      env->ThrowError("%s: opt must be 0 to 4", name);
+    const int flags = env->GetCPUFlags();
+    if ((opt == 0 || opt == 4) && (flags & CPUF_AVX2))
+      return Cpu::AVX2;
+    if (opt != 1 && (flags & CPUF_SSE2))
+      return Cpu::SSE2;
+    return Cpu::C;
+  }
+
+  // The SIMD version for each plane which has a window: create(params)
+  using SimdFilters = std::array<std::unique_ptr<SimdRankFilter>, 3>;
+
+  template<typename Create>
+  SimdFilters create_simd_filters(Create create) const {
+    SimdFilters filters;
+    for (int i = 0; i < plane_count; ++i)
+      if (params[i].window.xradius > 0 && params[i].window.yradius > 0)
+        filters[i] = create(params[i]);
+    return filters;
+  }
+
   // The temporal filters do not process the first and the last frame
   bool has_neighbours(int n) const { return n > 0 && n < vi.num_frames - 1; }
 
@@ -191,22 +219,33 @@ public:
 };
 
 class Quantile : public RankFilter {
+  SimdFilters simd;
+
 public:
-  Quantile(PClip _child, const Params& _params, IScriptEnvironment* env) : RankFilter(_child, "Quantile", _params, env) {}
+  Quantile(PClip _child, const Params& _params, int opt, IScriptEnvironment* env) : RankFilter(_child, "Quantile", _params, env) {
+    const Cpu cpu = select_cpu(opt, env);
+    simd = create_simd_filters([&](const PlaneParams& p) {
+      return SimdRankFilter::create_quantile(p.window, vi.BitsPerComponent(), p.rank, cpu);
+    });
+  }
 
   PVideoFrame __stdcall GetFrame(int n, IScriptEnvironment* env) override {
     PVideoFrame src = child->GetFrame(n, env);
     PVideoFrame dst = new_frame(src, env);
     for_each_plane(dst, env, [&](int) { return src; },
       [&](int i, const DstPlane& d, const Format& format, const PlaneParams& p) {
-        rghd::quantile(d, src_plane(src, i), format, p.window, p.rank);
+        const SrcPlane s = src_plane(src, i);
+        if (simd[i])
+          simd[i]->process(d, s, s, format);
+        else
+          rghd::quantile(d, s, format, p.window, p.rank);
       });
     return dst;
   }
 
   static AVSValue __cdecl Create(AVSValue args, void*, IScriptEnvironment* env) {
-    enum { CLIP, RADIUS, RANK, RADIUS_Y };
-    return new Quantile(args[CLIP].AsClip(), read_params(args, { RADIUS, RANK, RADIUS_Y, false }, 1, median_rank), env);
+    enum { CLIP, RADIUS, RANK, RADIUS_Y, OPT = RADIUS_Y + 10 };
+    return new Quantile(args[CLIP].AsClip(), read_params(args, { RADIUS, RANK, RADIUS_Y, false }, 1, median_rank), args[OPT].AsInt(0), env);
   }
 };
 
@@ -305,12 +344,17 @@ Params copy_at_negative_radius(Params params) {
 // The pixels of 'repair' (default: the clip itself) are limited by the ones of the clip
 class RemoveGrainHD : public RankFilter {
   PClip repair;
+  SimdFilters simd;
 
 public:
-  RemoveGrainHD(PClip _child, PClip _repair, const Params& _params, IScriptEnvironment* env)
+  RemoveGrainHD(PClip _child, PClip _repair, const Params& _params, int opt, IScriptEnvironment* env)
     : RankFilter(_child, "RemoveGrainHD", copy_at_negative_radius(_params), env), repair(_repair)
   {
     check_second_clip(repair, env);
+    const Cpu cpu = select_cpu(opt, env);
+    simd = create_simd_filters([&](const PlaneParams& p) {
+      return SimdRankFilter::create_rank_limit(p.window, vi.BitsPerComponent(), p.rank, p.urank, cpu);
+    });
   }
 
   PVideoFrame __stdcall GetFrame(int n, IScriptEnvironment* env) override {
@@ -319,16 +363,20 @@ public:
     PVideoFrame dst = new_frame(center, env);
     for_each_plane(dst, env, [&](int) { return center; },
       [&](int i, const DstPlane& d, const Format& format, const PlaneParams& p) {
-        rghd::rank_limit(d, src_plane(center, i), Sources{ { src_plane(src, i) }, 1, 1 }, format, p.window, p.rank, p.urank);
+        const SrcPlane c = src_plane(center, i), s = src_plane(src, i);
+        if (simd[i])
+          simd[i]->process(d, c, s, format);
+        else
+          rghd::rank_limit(d, c, Sources{ { s }, 1, 1 }, format, p.window, p.rank, p.urank);
       });
     return dst;
   }
 
   static AVSValue __cdecl Create(AVSValue args, void*, IScriptEnvironment* env) {
-    enum { CLIP, REPAIR, RADIUS, RANK, RADIUS_Y };
+    enum { CLIP, REPAIR, RADIUS, RANK, RADIUS_Y, OPT = RADIUS_Y + 13 };
     const PClip clip = args[CLIP].AsClip();
     const PClip repair = args[REPAIR].Defined() ? args[REPAIR].AsClip() : clip;
-    return new RemoveGrainHD(clip, repair, read_params(args, { RADIUS, RANK, RADIUS_Y, true }, 1, remove_grain_rank), env);
+    return new RemoveGrainHD(clip, repair, read_params(args, { RADIUS, RANK, RADIUS_Y, true }, 1, remove_grain_rank), args[OPT].AsInt(0), env);
   }
 };
 
@@ -418,9 +466,9 @@ const AVS_Linkage* AVS_linkage = nullptr;
 extern "C" __declspec(dllexport) const char* __stdcall AvisynthPluginInit3(IScriptEnvironment* env, const AVS_Linkage* const vectors) {
   AVS_linkage = vectors;
   // planar: a dummy parameter, for compatibility
-  env->AddFunction("Quantile", "c[radius]i[rank]i[radius_y]i[yradius_y]i[rank_y]i[radius_u]i[yradius_u]i[rank_u]i[radius_v]i[yradius_v]i[rank_v]i[planar]b", Quantile::Create, nullptr);
+  env->AddFunction("Quantile", "c[radius]i[rank]i[radius_y]i[yradius_y]i[rank_y]i[radius_u]i[yradius_u]i[rank_u]i[radius_v]i[yradius_v]i[rank_v]i[planar]b[opt]i", Quantile::Create, nullptr);
   env->AddFunction("SmartMedian", "c[radius]i[pixels]i[radius_y]i[yradius_y]i[pixels_y]i[radius_u]i[yradius_u]i[pixels_u]i[radius_v]i[yradius_v]i[pixels_v]i[planar]b", SmartMedian::Create, nullptr);
-  env->AddFunction("RemoveGrainHD", "c[repair]c[radius]i[rank]i[radius_y]i[yradius_y]i[rank_y]i[urank_y]i[radius_u]i[yradius_u]i[rank_u]i[urank_u]i[radius_v]i[yradius_v]i[rank_v]i[urank_v]i[planar]b", RemoveGrainHD::Create, nullptr);
+  env->AddFunction("RemoveGrainHD", "c[repair]c[radius]i[rank]i[radius_y]i[yradius_y]i[rank_y]i[urank_y]i[radius_u]i[yradius_u]i[rank_u]i[urank_u]i[radius_v]i[yradius_v]i[rank_v]i[urank_v]i[planar]b[opt]i", RemoveGrainHD::Create, nullptr);
   env->AddFunction("TemporalRemoveGrainHD", "c[repair]c[radius]i[rank]i[radius_y]i[yradius_y]i[rank_y]i[urank_y]i[radius_u]i[yradius_u]i[rank_u]i[urank_u]i[radius_v]i[yradius_v]i[rank_v]i[urank_v]i[weight]i[planar]b", TemporalRemoveGrainHD::Create, nullptr);
   env->AddFunction("TemporalSmartMedian", "c[radius]i[pixels]i[radius_y]i[yradius_y]i[pixels_y]i[radius_u]i[yradius_u]i[pixels_u]i[radius_v]i[yradius_v]i[pixels_v]i[weight]i[planar]b", TemporalSmartMedian::Create, nullptr);
   env->AddFunction("SmartMedian2", "cc[radius]i[pixels]i[radius_y]i[yradius_y]i[pixels_y]i[radius_u]i[yradius_u]i[pixels_u]i[radius_v]i[yradius_v]i[pixels_v]i[weight]i[planar]b", SmartMedian2::Create, nullptr);
