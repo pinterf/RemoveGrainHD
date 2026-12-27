@@ -20,51 +20,36 @@ Open `RemoveGrainHD.slnx`. Configurations, for Win32 and x64:
 
 Output: `Build\<platform>\<configuration>\RemoveGrainHD.dll`
 
-## Windows GCC
+## Windows GCC or Clang
 
-(mingw installed by msys2)
-From the 'build' folder under project root:
+MinGW installed by MSYS2 (e.g. `C:\msys64\mingw64\bin` on the PATH), CMake and Ninja.
+From the project root:
 
 ```
-del ..\CMakeCache.txt
-cmake .. -G "MinGW Makefiles" -DENABLE_INTEL_SIMD:bool=on
-@rem test: cmake .. -G "MinGW Makefiles" -DENABLE_INTEL_SIMD:bool=off
-cmake --build . --config Release 
+cmake -B build\mingw -S . -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build\mingw
 ```
+
+For Clang add `-DCMAKE_CXX_COMPILER=clang++`. Output: `build\mingw\RemoveGrainHD\RemoveGrainHD.dll`
 
 ## Linux
 
-from the 'build' folder under project root:
-ENABLE_INTEL_SIMD is automatically off for non-x86 architectures
+```
+git clone https://github.com/pinterf/RemoveGrainHD
+cd RemoveGrainHD
+cmake -B build -S .
+cmake --build build
+```
 
-* Clone repo and build
-  
-        git clone https://github.com/pinterf/RemoveGrainHD
-        cd RemoveGrainHD
-        cmake -B build -S .
-        cmake --build build
+Output: `build/RemoveGrainHD/libremovegrainhd.so`. Install and uninstall:
 
-  Useful hints:        
-   build after clean:
+```
+sudo cmake --install build
+sudo cmake --build build --target uninstall
+```
 
-      cmake --build build --clean-first
+Useful hints:
 
-   Force no assembler support (presently it has no effect; plugin has no intel assembler code inside)
-  
-    cmake -B build -S . -DENABLE_INTEL_SIMD:bool=off
-  
- delete CMake cache
-  
-    rm build/CMakeCache.txt
-  
-* Find binaries at
-  
-        build/RemoveGrainHD/libremovegrainhd.so
-
-* Install binaries
-
-        cd build
-        sudo make install
-
-
-
+* build after clean: `cmake --build build --clean-first`
+* `ENABLE_INTEL_SIMD` (x86) and `ENABLE_NEON_SIMD` (ARM64) are set automatically from the target processor.
+  They have no effect yet, the plugin has only C code.
