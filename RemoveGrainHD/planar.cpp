@@ -113,8 +113,8 @@ PlanarAccess::PlanarAccess(const VideoInfo& vi, bool planar)
 void BitBlt(uint8_t* dstp, int dst_pitch, const uint8_t* srcp, int src_pitch, int row_size, int height)
 {
   if (!height || !row_size) return;
-  if (height == 1 || (dst_pitch == src_pitch && src_pitch == row_size))
-    memcpy(dstp, srcp, src_pitch * height);
+  if (dst_pitch == src_pitch && src_pitch == row_size)
+    memcpy(dstp, srcp, (size_t)row_size * height);
   else
   {
     for (int y = height; y > 0; --y)
