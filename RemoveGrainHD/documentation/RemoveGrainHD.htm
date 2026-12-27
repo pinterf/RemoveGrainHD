@@ -1601,7 +1601,7 @@ function ControlledSharpen(clip input, float amount)
       Three photos (1280x720, 8 bit gray) got artificial noise, the results were compared to the photos without noise: PSNR in
       dB, higher is better. "None" shows the damage to a clean photo. The noise: 2% of the area with random spots of 1x1, 2x2 or
       3x3 pixels; fine noise (each pixel on its own, sigma 8); coarse noise (softened, sigma 8). It is a small test with still
-      photos. It was not done with video or real film grain, and PSNR is not the same as what one sees.
+      photos, and PSNR is not the same as what one sees. Real material follows below.
     </p>
     <table class="data">
       <tr><th></th><th>none</th><th>1x1</th><th>2x2</th><th>3x3</th><th>fine</th><th>coarse</th></tr>
@@ -1658,6 +1658,42 @@ function ControlledSharpen(clip input, float amount)
       <li>Spots: TemporalRemoveGrainHD with radius 2 or more was better than RemoveGrainHD, also with 8 pixels
         of motion. Fine noise: it was better only up to 4 pixels of motion with radius 1, up to 2 pixels with radius 2, and
         not at all with radius 4.</li>
+    </ul>
+    <h3>Real material</h3>
+    <p>
+      Three sources: scans of 8mm film with 1600x1200 pixels and 10 bits (3 scenes), 8mm film on DV with 720x576 pixels (5 scenes),
+      and a Hi8 tape on DV, where only one field is used (6 scenes). The film material had been processed by the scanning company, so
+      it does not show the raw grain. There is no clean original here. "Noise" is what is left of the noise in flat areas, "detail" is
+      what is left of the detail which is also present in the next, unfiltered frame, both in percent of the source: less noise and
+      more detail is better. The detail of the scans is uncertain, there were only a few suitable areas. "Clumps" is how much of the
+      contrast of grain clumps and dust with 10 to 25 pixels is removed in the scans, in percent.
+    </p>
+    <table class="data">
+      <tr><th></th><th colspan="2">8mm, 1600x1200</th><th colspan="2">8mm on DV</th><th colspan="2">Hi8 on DV</th><th>1600x1200</th></tr>
+      <tr><th></th><th>noise</th><th>detail</th><th>noise</th><th>detail</th><th>noise</th><th>detail</th><th>clumps</th></tr>
+      <tr><td>RemoveGrain(1)</td><td>99</td><td>100</td><td>91</td><td>99</td><td>96</td><td>99</td><td>0</td></tr>
+      <tr><td>RemoveGrain(4)</td><td>89</td><td>96</td><td>68</td><td>88</td><td>85</td><td>76</td><td>9</td></tr>
+      <tr><td>RemoveGrainHD(radius=1)</td><td>97</td><td>100</td><td>81</td><td>97</td><td>87</td><td>95</td><td>2</td></tr>
+      <tr><td>RemoveGrainHD()</td><td>95</td><td>99</td><td>84</td><td>96</td><td>89</td><td>93</td><td>3</td></tr>
+      <tr><td>RemoveGrainHD(rank=10)</td><td>84</td><td>96</td><td>63</td><td>83</td><td>86</td><td>70</td><td>14</td></tr>
+      <tr><td>RemoveGrainHD(radius=4,rank=25)</td><td>76</td><td>94</td><td>62</td><td>73</td><td>86</td><td>64</td><td>27</td></tr>
+      <tr><td>Quantile()</td><td>76</td><td>89</td><td>55</td><td>69</td><td>95</td><td>51</td><td>24</td></tr>
+      <tr><td>SmartMedian()</td><td>95</td><td>101</td><td>83</td><td>98</td><td>91</td><td>95</td><td>3</td></tr>
+      <tr><td>SmartMedian(pixels=14)</td><td>92</td><td>102</td><td>75</td><td>97</td><td>91</td><td>87</td><td>7</td></tr>
+      <tr><td>TemporalRemoveGrainHD(radius=1)</td><td>78</td><td>94</td><td>64</td><td>80</td><td>74</td><td>84</td><td>42</td></tr>
+      <tr><td>TemporalRemoveGrainHD()</td><td>85</td><td>96</td><td>76</td><td>89</td><td>83</td><td>88</td><td>29</td></tr>
+      <tr><td>TemporalRemoveGrainHD(rank=25)</td><td>71</td><td>89</td><td>58</td><td>73</td><td>78</td><td>71</td><td>57</td></tr>
+      <tr><td>TemporalSmartMedian()</td><td>85</td><td>101</td><td>76</td><td>93</td><td>83</td><td>91</td><td>29</td></tr>
+    </table>
+    <ul>
+      <li>The author is right about high resolution: in the 1600x1200 scans the noise consists of clusters. Most of the spots have 10
+        to 100 pixels, single pixels are very rare.</li>
+      <li>But the default values are too weak for them: RemoveGrainHD() leaves 95% of the noise. The rank has to be raised together
+        with the radius. radius=4, rank=25 is a possible start for such scans; with 720x576 pixels the same values already destroy
+        detail.</li>
+      <li>In the 8mm film on DV the noise is finer. RemoveGrainHD(radius=1) was at least as good as radius 2 with its default rank.</li>
+      <li>The Hi8 noise is soft and wide, none of the spatial filters removes much of it. The temporal ones are better:
+        TemporalRemoveGrainHD(radius=1) removes the most, but costs detail when there is motion.</li>
     </ul>
     <h2>
       <span style="font-size: 24pt">Changelog</span>
