@@ -1886,6 +1886,11 @@ class SingleQuantile : public GenericVideoFilter, public PlanarAccess
     return df;
   };
 public:
+  int __stdcall SetCacheHints(int cachehints, int frame_range) override
+  {
+    return cachehints == CACHE_GET_MTMODE ? MT_NICE_FILTER : 0;
+  }
+
   SingleQuantile(PClip clip, int* _xradius, int* _yradius, int* _limit, sqf func, const char* name, IScriptEnvironment* env) : primary(func), GenericVideoFilter(clip), PlanarAccess(vi, env)
   {
     if (!vi.IsPlanar()) env->ThrowError("%s: only planar color spaces are allowed, use e.g. ConvertToYV16 or ConvertToPlanarRGB", name);
@@ -2092,6 +2097,11 @@ class RemoveGrainHD : public GenericVideoFilter, public PlanarAccess
     return df;
   };
 public:
+  int __stdcall SetCacheHints(int cachehints, int frame_range) override
+  {
+    return cachehints == CACHE_GET_MTMODE ? MT_NICE_FILTER : 0;
+  }
+
   RemoveGrainHD(PClip clip, PClip _child2, int* _xradius, int* _yradius, int* _llimit, int* _ulimit, IScriptEnvironment* env) : GenericVideoFilter(clip), PlanarAccess(vi, env), child2(_child2)
   {
     if (!vi.IsPlanar()) env->ThrowError("RemoveGrainHD: only planar color spaces are allowed, use e.g. ConvertToYV16 or ConvertToPlanarRGB");
@@ -2264,6 +2274,11 @@ class TemporalRemoveGrainHD : public GenericVideoFilter, public PlanarAccess
     }
   };
 public:
+  int __stdcall SetCacheHints(int cachehints, int frame_range) override
+  {
+    return cachehints == CACHE_GET_MTMODE ? MT_NICE_FILTER : 0;
+  }
+
   TemporalRemoveGrainHD(PClip clip, PClip _child2, int* _xradius, int* _yradius, int* _llimit, int* _ulimit, int _weight, IScriptEnvironment* env) : GenericVideoFilter(clip), PlanarAccess(vi, env), child2(_child2), weight(_weight)
   {
     if (!vi.IsPlanar()) env->ThrowError("TemporalRemoveGrainHD: only planar color spaces are allowed, use e.g. ConvertToYV16 or ConvertToPlanarRGB");
@@ -2445,6 +2460,11 @@ class TemporalSmartMedian : public GenericVideoFilter, public PlanarAccess
     return df;
   };
 public:
+  int __stdcall SetCacheHints(int cachehints, int frame_range) override
+  {
+    return cachehints == CACHE_GET_MTMODE ? MT_NICE_FILTER : 0;
+  }
+
   TemporalSmartMedian(PClip clip, int* _xradius, int* _yradius, int* _limit, int _weight, IScriptEnvironment* env) : GenericVideoFilter(clip), PlanarAccess(vi, env), weight(_weight)
   {
     if (!vi.IsPlanar()) env->ThrowError("TemporalSmartMedian: only planar color spaces are allowed, use e.g. ConvertToYV16 or ConvertToPlanarRGB");
@@ -2609,6 +2629,11 @@ class SmartMedian2 : public GenericVideoFilter, public PlanarAccess
     return df;
   };
 public:
+  int __stdcall SetCacheHints(int cachehints, int frame_range) override
+  {
+    return cachehints == CACHE_GET_MTMODE ? MT_NICE_FILTER : 0;
+  }
+
   SmartMedian2(PClip clip, PClip clip2, int* _xradius, int* _yradius, int* _limit, int _weight, IScriptEnvironment* env) : GenericVideoFilter(clip), PlanarAccess(vi, env), child2(clip2), weight(_weight)
   {
     CompareVideoInfo(vi, child2->GetVideoInfo(), "SmartMedian2", env);
@@ -2784,6 +2809,11 @@ class RankRepair : public GenericVideoFilter, public PlanarAccess
     return df;
   };
 public:
+  int __stdcall SetCacheHints(int cachehints, int frame_range) override
+  {
+    return cachehints == CACHE_GET_MTMODE ? MT_NICE_FILTER : 0;
+  }
+
   RankRepair(PClip clip, PClip clip2, int* _xradius, int* _yradius, bool _restore_chroma, IScriptEnvironment* env) : GenericVideoFilter(clip), PlanarAccess(vi, env), child2(clip2)
   {
     CompareVideoInfo(vi, child2->GetVideoInfo(), "RankRepair", env);
