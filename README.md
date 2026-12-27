@@ -64,3 +64,14 @@ Useful hints:
 * build after clean: `cmake --build build --clean-first`
 * `ENABLE_INTEL_SIMD` (x86) and `ENABLE_NEON_SIMD` (ARM64) are set automatically from the target processor.
   They have no effect yet, the plugin has only C code.
+
+## Core test
+
+`tests/core_test.cpp` runs the filter cores without AviSynth and compares them to a simple reference. The printed
+hashes must be the same on every platform.
+
+```
+cmake -B build -S . -DRGHD_BUILD_TESTS=ON
+cmake --build build
+build/RemoveGrainHD/rghd_core_test
+```
