@@ -4,7 +4,8 @@ FILE(GLOB RemoveGrainHD_Sources RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
   "*.hpp"
   "*.h"
 
-  "avs/*.h"
+  "include/*.h"
+  "include/avs/*.h"
 )
 
 IF( MSVC OR MINGW )
