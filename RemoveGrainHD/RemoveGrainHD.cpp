@@ -1989,7 +1989,7 @@ AVSValue __cdecl CreateSingleQuantile(AVSValue args, sqf func, int dfunc(int, in
   {
     xradius[i] = args[RADIUS_Y + j].AsInt(radius);
     yradius[i] = args[YRADIUS_Y + j].AsInt(xradius[i]);
-    limits[i] = args[LIMIT_Y + j].AsInt(args[RADIUS_Y + j].Defined() || args[RADIUS_Y + j].Defined() ? dfunc(xradius[i], yradius[i]) : limit);
+    limits[i] = args[LIMIT_Y + j].AsInt(args[RADIUS_Y + j].Defined() || args[YRADIUS_Y + j].Defined() ? dfunc(xradius[i], yradius[i]) : limit);
     int boxsize = (2 * xradius[i] + 1) * (2 * yradius[i] + 1);
     if (limits[i] > boxsize) limits[i] = boxsize;
     if (limits[i] <= 0) limits[i] = 1;
@@ -2169,7 +2169,7 @@ AVSValue __cdecl CreateRemoveGrainHD(AVSValue args, void* user_data, IScriptEnvi
   {
     xradius[i] = args[RADIUS_Y + j].AsInt(radius);
     yradius[i] = args[YRADIUS_Y + j].AsInt(xradius[i]);
-    llimit[i] = args[RANK_Y + j].AsInt(args[RADIUS_Y + j].Defined() || args[RADIUS_Y + j].Defined() ? 2 * std::min(xradius[i], yradius[i]) + 1 : limit);
+    llimit[i] = args[RANK_Y + j].AsInt(args[RADIUS_Y + j].Defined() || args[YRADIUS_Y + j].Defined() ? 2 * std::min(xradius[i], yradius[i]) + 1 : limit);
     int maxsize = (2 * xradius[i] + 1) * (2 * yradius[i] + 1);
     if (llimit[i] > maxsize) llimit[i] = maxsize;
     ulimit[i] = args[URANK_Y + j].AsInt(llimit[i]);
@@ -2358,7 +2358,7 @@ AVSValue __cdecl CreateTemporalRemoveGrainHD(AVSValue args, void* user_data, ISc
   {
     xradius[i] = args[RADIUS_Y + j].AsInt(radius);
     yradius[i] = args[YRADIUS_Y + j].AsInt(xradius[i]);
-    llimit[i] = args[RANK_Y + j].AsInt(args[RADIUS_Y + j].Defined() || args[RADIUS_Y + j].Defined() ? factor * (2 * std::min(xradius[i], yradius[i]) + 1) : limit);
+    llimit[i] = args[RANK_Y + j].AsInt(args[RADIUS_Y + j].Defined() || args[YRADIUS_Y + j].Defined() ? factor * (2 * std::min(xradius[i], yradius[i]) + 1) : limit);
     int maxsize = factor * (2 * xradius[i] + 1) * (2 * yradius[i] + 1);
     if (llimit[i] > maxsize) llimit[i] = maxsize;
     ulimit[i] = args[URANK_Y + j].AsInt(llimit[i]);
@@ -2524,7 +2524,7 @@ AVSValue __cdecl CreateTemporalSmartMedian(AVSValue args, void* user_data, IScri
   {
     xradius[i] = args[RADIUS_Y + j].AsInt(radius);
     yradius[i] = args[YRADIUS_Y + j].AsInt(xradius[i]);
-    limits[i] = args[PIXELS_Y + j].AsInt(args[RADIUS_Y + j].Defined() || args[RADIUS_Y + j].Defined() ? factor * (4 * std::min(xradius[i], yradius[i]) + 2) : limit);
+    limits[i] = args[PIXELS_Y + j].AsInt(args[RADIUS_Y + j].Defined() || args[YRADIUS_Y + j].Defined() ? factor * (4 * std::min(xradius[i], yradius[i]) + 2) : limit);
     int maxsize = factor * (2 * xradius[i] + 1) * (2 * yradius[i] + 1);
     if (limits[i] > maxsize) limits[i] = maxsize;
     if (limits[i] <= 0) limits[i] = 1;
@@ -2685,7 +2685,7 @@ AVSValue __cdecl CreateSmartMedian2(AVSValue args, void* user_data, IScriptEnvir
   {
     xradius[i] = args[RADIUS_Y + j].AsInt(radius);
     yradius[i] = args[YRADIUS_Y + j].AsInt(xradius[i]);
-    limits[i] = args[PIXELS_Y + j].AsInt(args[RADIUS_Y + j].Defined() || args[RADIUS_Y + j].Defined() ? factor * (4 * std::min(xradius[i], yradius[i]) + 2) : limit);
+    limits[i] = args[PIXELS_Y + j].AsInt(args[RADIUS_Y + j].Defined() || args[YRADIUS_Y + j].Defined() ? factor * (4 * std::min(xradius[i], yradius[i]) + 2) : limit);
     int maxsize = factor * (2 * xradius[i] + 1) * (2 * yradius[i] + 1);
     if (limits[i] > maxsize) limits[i] = maxsize;
     if (limits[i] <= 0) limits[i] = 1;
