@@ -72,7 +72,7 @@
     calculate were tested against the plugin, and the wrong ones were corrected. What the filters are good for, and which
     settings are "reasonable", is the opinion of the author; some of it was measured, see
     <a href="#measurements">Measurements</a>. The remark on parallelism is out of date: since version 0.8 Quantile and
-    RemoveGrainHD process 16 or 32 pixels simultaneously, with SSE2, AVX2 or NEON.</p>
+    RemoveGrainHD process 16, 32 or 64 pixels simultaneously, with SSE2, NEON, AVX2 or AVX-512.</p>
 
     <h2>
       <font size="6">Installation</font>
@@ -92,12 +92,14 @@
         yradius and no urank for all channels. yradius_y is the same as radius_y if it is not given.</li>
       <li>Near the border the box is cut off at the edge of the plane, and the ranks are reduced with its size.</li>
       <li>planar has no function any more. It remains only for the compatibility of old scripts.</li>
-      <li>opt (Quantile, RemoveGrainHD): 0 = automatic (default), 1 = C, 2 or 3 = SSE2, 4 = AVX2; on 64 bit ARM: 1 = C,
-        all others NEON. The output is always the same. SIMD is used up to radius 6, larger boxes are processed by the C version.</li>
+      <li>opt (Quantile, RemoveGrainHD): 0 = automatic (default), 1 = C, 2 to 4 = SSE2, 5 = AVX2, 6 = AVX-512
+        (64 bit only; F, CD, BW, DQ and VL are needed); on 64 bit ARM: 1 = C, all others NEON. If the processor does not
+        have the requested one, the best one below it is used. The output is always the same. SIMD is used up to radius 6, larger boxes are processed by the C version.</li>
       <li>Speed in frames per second, one 1920x1080 plane with 8 bits, one thread, AVX2:
         Quantile 1175 (radius 1), 336 (radius 2), 118 (radius 3), 25 (radius 6);
         RemoveGrainHD 930, 278, 138, 42. The other filters have no SIMD version, e.g. SmartMedian: 20 (radius 2).
         16 bit takes about 2 times as long, 32 bit float 4 to 5 times (SmartMedian: 6 and 9 times).
+        AVX-512 (i7-11700): Quantile 1510, 434, 160, 36; RemoveGrainHD 1128, 331, 192, 61.
         Raspberry Pi 5, NEON: Quantile 318 (radius 1), 97 (radius 2), 34 (radius 3); RemoveGrainHD 248, 85, 43.</li>
     </ul>
     <h2>
@@ -1727,7 +1729,7 @@ function ControlledSharpen(clip input, float amount)
       <li>
         <strong>Version 0.8</strong> (not released yet) : (pinterf)<br>
         Add 10-16 bit and 32 bit float support, YUV 4:4:0 and 4:1:0<br>
-        Quantile, RemoveGrainHD: SSE2, AVX2 and NEON up to radius 6, new parameter "opt"<br>
+        Quantile, RemoveGrainHD: SSE2, AVX2, AVX-512 and NEON up to radius 6, new parameter "opt"<br>
         YUY2 and packed RGB give an error, also with planar=true. "planar" has no function any more<br>
         YUVA, YA: processed correctly; the alpha plane is copied (planar RGBA as well)<br>
         Fix: TemporalSmartMedian, SmartMedian2: pixels_y was used for U, pixels_u for V, pixels_v was ignored<br>

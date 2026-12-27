@@ -195,6 +195,11 @@ struct SimdResult {
 
 bool has_cpu(Cpu cpu) {
 #ifdef INTEL_INTRINSICS
+#ifdef INTEL_INTRINSICS_AVX512
+  if (cpu == Cpu::AVX512)
+    return __builtin_cpu_supports("avx512f") && __builtin_cpu_supports("avx512cd") && __builtin_cpu_supports("avx512bw")
+      && __builtin_cpu_supports("avx512dq") && __builtin_cpu_supports("avx512vl");
+#endif
   return cpu == Cpu::AVX2 ? __builtin_cpu_supports("avx2") : cpu == Cpu::SSE2 && __builtin_cpu_supports("sse2");
 #elif defined(NEON_INTRINSICS)
   return cpu == Cpu::NEON;
@@ -208,7 +213,7 @@ void test_simd(SimdResult& result, int rounds) {
   if (!has_cpu(result.cpu))
     return;
   for (int round = 0; round < rounds; ++round) {
-    const int width = random_int(1, 150), height = random_int(1, 20);
+    const int width = random_int(1, 200), height = random_int(1, 20);
     const int bits = std::array<int, 4>{ 8, 10, 16, 32 }[round / 4 % 4];
     const Format format{ width, height, bits };
     const int max_radius = round % 32 < 31 ? 4 : 6; // the large networks take a while to make
@@ -310,7 +315,7 @@ int main(int argc, char** argv) {
     });
   }
 
-  SimdResult simd_results[] = { { "SSE2", Cpu::SSE2 }, { "AVX2", Cpu::AVX2 }, { "NEON", Cpu::NEON } };
+  SimdResult simd_results[] = { { "SSE2", Cpu::SSE2 }, { "AVX2", Cpu::AVX2 }, { "AVX-512", Cpu::AVX512 }, { "NEON", Cpu::NEON } };
   for (SimdResult& r : simd_results)
     test_simd(r, rounds);
 

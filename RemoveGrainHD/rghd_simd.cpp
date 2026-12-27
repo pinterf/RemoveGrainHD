@@ -45,6 +45,10 @@ constexpr int BLOCK_SIZE = 512; // bytes of an operand which are processed toget
 int sample_size(int bits) { return bits == 8 ? 1 : bits <= 16 ? 2 : 4; }
 
 const SimdKernels* get_kernels(int bits, Cpu cpu) {
+#ifdef INTEL_INTRINSICS_AVX512
+  if (cpu == Cpu::AVX512)
+    return &get_kernels_avx512b(bits);
+#endif
 #ifdef INTEL_INTRINSICS
   if (cpu == Cpu::AVX2)
     return &get_kernels_avx2(bits);

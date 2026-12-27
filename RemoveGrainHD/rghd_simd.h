@@ -24,7 +24,7 @@
 
 namespace rghd {
 
-enum class Cpu { C, SSE2, AVX2, NEON };
+enum class Cpu { C, SSE2, AVX2, AVX512, NEON };
 
 // Functions for one sample type and instruction set. Sizes are in bytes, multiples of vector_size; no alignment is needed.
 // The networks work on 8 and 16 bit unsigned integers, and on 32 bit signed integers in the place of floats: these keys
@@ -42,6 +42,9 @@ struct SimdKernels {
 #ifdef INTEL_INTRINSICS
 const SimdKernels& get_kernels_sse2(int bits);
 const SimdKernels& get_kernels_avx2(int bits);
+#endif
+#ifdef INTEL_INTRINSICS_AVX512
+const SimdKernels& get_kernels_avx512b(int bits);
 #endif
 #ifdef NEON_INTRINSICS
 const SimdKernels& get_kernels_neon(int bits);

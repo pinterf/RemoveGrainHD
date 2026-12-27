@@ -151,17 +151,23 @@ protected:
       env->ThrowError("%s: input clip too short", name);
   }
 
-  // opt: 0 = the best one of the processor, 1 = C, 2 or 3 = SSE2, 4 = AVX2 (if the processor has it).
+  // opt: 0 = the best one of the processor, 1 = C, 2 to 4 = SSE2, 5 = AVX2, 6 = AVX-512
+  // (if the processor has it, else the best one below). The numbers are those of MaskTools2 and Expr in AviSynth+,
+  // where 3 is SSE4.1 and 4 is AVX.
   // ARM: 1 = C, else NEON
   Cpu select_cpu(int opt, IScriptEnvironment* env) const {
-    if (opt < 0 || opt > 4)
-      env->ThrowError("%s: opt must be 0 to 4", name);
+    if (opt < 0 || opt > 6)
+      env->ThrowError("%s: opt must be 0 to 6", name);
     const int flags = env->GetCPUFlags();
 #ifdef NEON_INTRINSICS
     // other processors use the same bits for other features
     return opt != 1 && (flags & CPUF_ARM_NEON) ? Cpu::NEON : Cpu::C;
 #else
-    if ((opt == 0 || opt == 4) && (flags & CPUF_AVX2))
+#ifdef INTEL_INTRINSICS_AVX512
+    if ((opt == 0 || opt == 6) && (flags & CPUF_AVX512_BASE) == CPUF_AVX512_BASE)
+      return Cpu::AVX512;
+#endif
+    if ((opt == 0 || opt >= 5) && (flags & CPUF_AVX2))
       return Cpu::AVX2;
     if (opt != 1 && (flags & CPUF_SSE2))
       return Cpu::SSE2;

@@ -21,6 +21,9 @@
     <ClCompile Include="rghd_kernels_avx2.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="rghd_kernels_avx512b.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="rghd_kernels_neon.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
