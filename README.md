@@ -38,6 +38,7 @@ Note: the DLL of the old v0.5, `RemoveGrainHDS.dll`, must be deleted to avoid a 
 - [Formats](#formats)
 - [Functions](#functions)
 - [Common parameters](#common-parameters)
+- [Planes which are not filtered](#planes-which-are-not-filtered)
 - [The default ranks](#the-default-ranks)
 - [The same with other plugins](#the-same-with-other-plugins)
 - [CPU support, the opt parameter](#cpu-support-the-opt-parameter)
@@ -109,19 +110,33 @@ RankRepair(clip, clip, int "radius", int "radius_y", int "yradius_y", int "radiu
 * `radius` (default 2): the radius of the box, for all planes. `radius_y`, `radius_u`, `radius_v`: for one plane.
   For RGB clips `_y` is G, `_u` is B, `_v` is R.
 * `yradius_y`, `yradius_u`, `yradius_v` (default: the horizontal radius of the plane): the vertical radius.
-* Radius 0: the plane is copied. A negative radius: `RemoveGrainHD` and `TemporalRemoveGrainHD` copy the plane as well,
-  the others do not process it, its content is undefined.
+* Radius 0 copies the plane, a negative radius can leave it undefined, see [Planes which are not filtered](#planes-which-are-not-filtered).
 * `rank`, `pixels`, and with `_y`, `_u`, `_v` for one plane: see below. `urank_y`, `urank_u`, `urank_v`
   (default: the rank of the plane): the upper limit. Rank 1 is the minimum, or the maximum in case of `urank`.
 * `repair`: the pixels of this clip are limited, with the boxes of the first clip. Default: the first clip itself.
 * `weight` (default 1, 0 to 100): how many times the pixels of the current frame (`SmartMedian2`: the first clip) are
   counted.
-* `restore_chroma` (default false): U and V are copied from the second clip.
+* `restore_chroma` (default false): U and V are copied from the second clip. Not used for RGB.
 * `planar`: dummy, exists for compatibility reasons.
 * Values out of range give no error, they are limited: `rank` and `pixels` to 1 up to the number of values in the box,
   `weight` to 0 to 100.
 * Near the borders the box is cut off at the edge of the plane, the ranks are reduced with its size.
 * The temporal filters do not change the first and the last frame.
+
+## Planes which are not filtered
+
+By default all planes are filtered, except alpha. The output is always a new frame, the source is never overwritten.
+
+| plane | content in the output |
+|---|---|
+| alpha | copied |
+| radius 0 (e.g. `radius_u=0, radius_v=0`) | copied |
+| negative radius, `RemoveGrainHD` and `TemporalRemoveGrainHD` | copied |
+| negative radius, all other filters | **undefined**: not processed and not copied. Only if the plane is not used later, else use 0 |
+| U and V, `RankRepair` with `restore_chroma=true` | copied from the second clip |
+
+The copy is made from the first clip; with `repair` (`RemoveGrainHD`, `TemporalRemoveGrainHD`) from the `repair` clip, because
+that is the one which is filtered.
 
 ## The default ranks
 

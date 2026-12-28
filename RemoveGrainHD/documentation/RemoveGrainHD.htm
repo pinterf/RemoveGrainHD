@@ -94,6 +94,18 @@
       <li>For RGB clips the variables with _y belong to the G channel, the ones with _u to B, the ones with _v to R.</li>
       <li>radius, rank and pixels are for all channels, the variables with _y, _u and _v for a single one. There is no
         yradius and no urank for all channels. yradius_y is the same as radius_y if it is not given.</li>
+      <li>Planes which are not filtered (the output is always a new frame, the source is never overwritten):
+        <table border="1">
+          <tr><th>plane</th><th>content in the output</th></tr>
+          <tr><td>alpha</td><td>copied</td></tr>
+          <tr><td>radius 0 (e.g. radius_u=0, radius_v=0)</td><td>copied</td></tr>
+          <tr><td>negative radius, RemoveGrainHD and TemporalRemoveGrainHD</td><td>copied</td></tr>
+          <tr><td>negative radius, all other filters</td><td><strong>undefined</strong>: not processed and not copied.
+            Only if the plane is not used later, else use 0</td></tr>
+          <tr><td>U and V, RankRepair with restore_chroma=true</td><td>copied from the second clip</td></tr>
+        </table>
+        The copy is made from the first clip; with "repair" (RemoveGrainHD, TemporalRemoveGrainHD) from the "repair" clip,
+        because that is the one which is filtered.</li>
       <li>Near the border the box is cut off at the edge of the plane, and the ranks are reduced with its size.</li>
       <li>planar has no function any more. It remains only for the compatibility of old scripts.</li>
       <li>opt (Quantile, RemoveGrainHD): 0 = automatic (default), 1 = C, 2 to 4 = SSE2, 5 = AVX2, 6 = AVX-512
