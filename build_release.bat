@@ -7,6 +7,8 @@ rem
 rem  Builds the release variants and assembles them, with the
 rem  documentation, into a release folder and a 7-Zip archive:
 rem    Win32\ClangCL, x64\ClangCL   Rel_Clang, Visual Studio 2026 (RemoveGrainHD.slnx)
+rem    Win32\MSVC_XP, x64\MSVC_XP   Release_v141_xp, Visual Studio 2022 (RemoveGrainHD.sln):
+rem                                 VS 2026 has no v141_xp toolset. For Windows XP and 7
 rem    ARM64\llvm-mingw             Windows on ARM64, cross-compiled with llvm-mingw
 rem                                 (build_arm64_mingw.bat, needs Ninja)
 rem    macOS\universal              macOS arm64 + x86_64 dylib, cross-compiled with the clang of
@@ -15,8 +17,8 @@ rem                                 (build_macos.bat, needs Ninja and Python)
 rem
 rem  Switches, 1 = build (default), 0 = skip; set them before the run,
 rem  e.g. "set BUILD_MACOS=0 && build_release.bat":
-rem    BUILD_CLANG  BUILD_ARM64  BUILD_MACOS
-rem  A missing llvm-mingw or macOS tool skips that variant with a warning,
+rem    BUILD_CLANG  BUILD_XP  BUILD_ARM64  BUILD_MACOS
+rem  A missing VS 2022, llvm-mingw or macOS tool skips that variant with a warning,
 rem  unless its switch was set explicitly.
 rem  macOS tools: MACOS_SDK, MACOS_LD (see cmake\toolchains\clang-macos.cmake).
 rem
@@ -39,9 +41,11 @@ if not defined MACOS_SDK set "MACOS_SDK=C:\avsplus_build_deps\MacOSX27.2.sdk"
 if not defined MACOS_LD  set "MACOS_LD=C:\avsplus_build_deps\macos-ld\ld64.lld.exe"
 set "SEVENZIP=%ProgramFiles%\7-Zip\7z.exe"
 
+set "_OVR_XP=%BUILD_XP%"
 set "_OVR_ARM64=%BUILD_ARM64%"
 set "_OVR_MACOS=%BUILD_MACOS%"
 if not defined BUILD_CLANG set "BUILD_CLANG=1"
+if not defined BUILD_XP    set "BUILD_XP=1"
 if not defined BUILD_ARM64 set "BUILD_ARM64=1"
 if not defined BUILD_MACOS set "BUILD_MACOS=1"
 
@@ -66,7 +70,9 @@ if not defined BUILD_DATE (
   for /f %%D in ('powershell -NoProfile -Command "Get-Date -Format yyyyMMdd"') do set "BUILD_DATE=%%D"
 )
 
-rem  MSBuild of VS 2026 (18.x)
+rem  MSBuild of VS 2026 (18.x) and VS 2022 (17.x); for VS 2022 the first
+rem  installation with the v141_xp toolset files (a Build Tools installation can
+rem  report the WinXP component without having the C++ build files).
 rem  vswhere writes into a temp file: its version range argument has a comma
 rem  and a parenthesis, which a for /f command line does not take unescaped.
 set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -76,6 +82,7 @@ if not exist "%VSWHERE%" (
 )
 set "VSW_TMP=%TEMP%\rghd_build_release_vswhere.txt"
 set "MSBUILD_2026="
+set "MSBUILD_2022="
 "%VSWHERE%" -version [18.0,19.0) -products * -prerelease -requires Microsoft.Component.MSBuild -find MSBuild\**\Bin\MSBuild.exe > "%VSW_TMP%" 2>nul
 set /p MSBUILD_2026=<"%VSW_TMP%"
 del "%VSW_TMP%" 2>nul
@@ -83,6 +90,18 @@ del "%VSW_TMP%" 2>nul
 if "%BUILD_CLANG%"=="1" if not defined MSBUILD_2026 (
   echo ERROR: Visual Studio 2026 MSBuild not found, needed for the ClangCL builds ^(BUILD_CLANG=0 skips them^)
   goto :fatal_exit
+)
+"%VSWHERE%" -version [17.0,18.0) -products * -requires Microsoft.VisualStudio.Component.WinXP -property installationPath > "%VSW_TMP%" 2>nul
+for /f "usebackq delims=" %%I in ("%VSW_TMP%") do (
+  if not defined MSBUILD_2022 if exist "%%I\MSBuild\Microsoft\VC\v150\Platforms\Win32\PlatformToolsets\v141_xp" if exist "%%I\MSBuild\Microsoft\VC\v170\Microsoft.Cpp.Default.props" set "MSBUILD_2022=%%I\MSBuild\Current\Bin\MSBuild.exe"
+)
+if "%BUILD_XP%"=="1" if not defined MSBUILD_2022 (
+  if defined _OVR_XP (
+    echo ERROR: BUILD_XP was set, but no Visual Studio 2022 with v141_xp was found
+    goto :fatal_exit
+  )
+  echo WARNING: no Visual Studio 2022 with v141_xp found, skipping the MSVC_XP builds
+  set "BUILD_XP=0"
 )
 if "%BUILD_ARM64%"=="1" if not exist "%LLVM_MINGW_ROOT%\bin\aarch64-w64-mingw32-clang++.exe" (
   if defined _OVR_ARM64 (
@@ -112,6 +131,7 @@ set "ARCHIVE=%DEST_ROOT%\RemoveGrainHD-%VER%-%BUILD_DATE%.7z"
 
 set TOTAL_BUILDS=0
 if "%BUILD_CLANG%"=="1" set /a TOTAL_BUILDS+=2
+if "%BUILD_XP%"=="1"    set /a TOTAL_BUILDS+=2
 if "%BUILD_ARM64%"=="1" set /a TOTAL_BUILDS+=1
 if "%BUILD_MACOS%"=="1" set /a TOTAL_BUILDS+=1
 set BUILDNUM=0
@@ -121,8 +141,9 @@ echo ========================================================
 echo  RemoveGrainHD release : %VER%  (%BUILD_DATE%)
 echo  Destination     : %DEST%
 echo  Archive         : %ARCHIVE%
-echo  ClangCL=%BUILD_CLANG%  ARM64=%BUILD_ARM64%  MACOS=%BUILD_MACOS%
+echo  ClangCL=%BUILD_CLANG%  MSVC_XP=%BUILD_XP%  ARM64=%BUILD_ARM64%  MACOS=%BUILD_MACOS%
 echo  VS 2026 MSBuild : !MSBUILD_2026!
+echo  VS 2022 MSBuild : !MSBUILD_2022!
 echo ========================================================
 echo.
 
@@ -142,6 +163,11 @@ if not "%BUILD_CLANG%"=="1" goto :skip_clang
 call :vs_build "%MSBUILD_2026%" RemoveGrainHD.slnx Rel_Clang Win32 Win32\ClangCL || goto :fatal_exit
 call :vs_build "%MSBUILD_2026%" RemoveGrainHD.slnx Rel_Clang x64 x64\ClangCL || goto :fatal_exit
 :skip_clang
+
+if not "%BUILD_XP%"=="1" goto :skip_xp
+call :vs_build "%MSBUILD_2022%" RemoveGrainHD.sln Release_v141_xp Win32 Win32\MSVC_XP || goto :fatal_exit
+call :vs_build "%MSBUILD_2022%" RemoveGrainHD.sln Release_v141_xp x64 x64\MSVC_XP || goto :fatal_exit
+:skip_xp
 
 if not "%BUILD_ARM64%"=="1" goto :skip_arm64
 set /a BUILDNUM+=1

@@ -4,7 +4,7 @@ A collection of denoising filters for AviSynth+ (and classic AviSynth 2.6) by Ra
 type modes of RemoveGrain and Repair for boxes of any size, not only 3x3.
 
 * Formats: all planar ones, 8-16 bit integer and 32 bit float
-* Builds: Windows x86, x64 and ARM64 (`RemoveGrainHD.dll`), Linux x86-64 and aarch64 (`libremovegrainhd.so`),
+* Builds: Windows x86, x64 (also for Windows XP and 7) and ARM64 (`RemoveGrainHD.dll`), Linux x86-64 and aarch64 (`libremovegrainhd.so`),
   macOS arm64 and x86-64 (`libremovegrainhd.dylib`, macOS 11.0 and 10.15 or newer; tested on macOS 15)
 * License: GPL v2 or later
 
@@ -133,7 +133,7 @@ other filters use C code. All versions give the same result.
 | 1 | C | C |
 | 2, 3, 4 | SSE2 | NEON |
 | 5 | AVX2 | NEON |
-| 6 | AVX-512 (x64 only; F, CD, BW, DQ, VL) | NEON |
+| 6 | AVX-512 (x64 only, not in the Windows XP build; F, CD, BW, DQ, VL) | NEON |
 
 If the processor does not have the requested one, the best one below it is used. The numbers are the ones of MaskTools2
 and `Expr` (`RemoveGrain` of RgTools differs: 4 is AVX2).
@@ -158,9 +158,15 @@ Frames per second, one 1920x1080 plane, 8 bit, one thread; i7-11700 and Raspberr
 Open `RemoveGrainHD.slnx`. Configurations, for Win32 and x64:
 
 * `Release`: MSVC, v145 toolset
-* `Rel_Clang`: LLVM (ClangCL), the component "C++ Clang tools for Windows" is needed. The released DLLs are this one.
+* `Rel_Clang`: LLVM (ClangCL), the component "C++ Clang tools for Windows" is needed. This is the released `ClangCL` build.
 
 Output: `Build\<platform>\<configuration>\RemoveGrainHD.dll`
+
+### Visual Studio 2022, for Windows XP and Windows 7
+
+Open `RemoveGrainHD.sln`, configuration `Release_v141_xp`, for Win32 and x64. It needs the component "C++ Windows XP
+Support for VS 2017 (v141) tools". This is the released `MSVC_XP` build: no AVX-512, 10-25% slower than ClangCL,
+the same output.
 
 ### Windows GCC or Clang
 
@@ -220,7 +226,7 @@ Output: `out\macOS\universal\libremovegrainhd.dylib`
 
 ### Release
 
-`build_release.bat`: the ClangCL, the ARM64 and the macOS builds and the documentation into `build\release\<version>\`
+`build_release.bat`: the ClangCL, the v141_xp, the ARM64 and the macOS builds and the documentation into `build\release\<version>\`
 and a .7z archive.
 
 ### Core test

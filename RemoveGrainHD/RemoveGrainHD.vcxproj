@@ -17,6 +17,14 @@
       <Configuration>Rel_Clang</Configuration>
       <Platform>x64</Platform>
     </ProjectConfiguration>
+    <ProjectConfiguration Include="Release_v141_xp|Win32">
+      <Configuration>Release_v141_xp</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release_v141_xp|x64">
+      <Configuration>Release_v141_xp</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{73EA3FCD-DC33-4E70-A27E-CCDD05E4EDDD}</ProjectGuid>
@@ -36,6 +44,10 @@
   <PropertyGroup Condition="'$(Configuration)'=='Rel_Clang'" Label="Configuration">
     <PlatformToolset>ClangCL</PlatformToolset>
     <WholeProgramOptimization>false</WholeProgramOptimization>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release_v141_xp'" Label="Configuration">
+    <!-- Visual Studio 2022 (RemoveGrainHD.sln); also the build for Windows 7 -->
+    <PlatformToolset>v141_xp</PlatformToolset>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <ImportGroup Label="ExtensionSettings">
@@ -77,7 +89,14 @@
       <EnableEnhancedInstructionSet>StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
     </ClCompile>
   </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Platform)'=='x64'">
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release_v141_xp'">
+    <ClCompile>
+      <!-- XP: no thread-safe static initialization (TLS based, not supported in DLLs on XP) -->
+      <AdditionalOptions>/Zc:threadSafeInit- %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <!-- AVX-512 as in AviSynth+: x64, Visual Studio 2019 16.2 or newer, so not v141_xp -->
+  <ItemDefinitionGroup Condition="'$(Platform)'=='x64' And '$(Configuration)'!='Release_v141_xp'">
     <ClCompile>
       <PreprocessorDefinitions>INTEL_INTRINSICS_AVX512;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
@@ -89,7 +108,7 @@
       <EnableEnhancedInstructionSet>AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
     </ClCompile>
     <ClCompile Include="rghd_kernels_avx512b.cpp">
-      <EnableEnhancedInstructionSet Condition="'$(Platform)'=='x64'">AdvancedVectorExtensions512</EnableEnhancedInstructionSet>
+      <EnableEnhancedInstructionSet Condition="'$(Platform)'=='x64' And '$(Configuration)'!='Release_v141_xp'">AdvancedVectorExtensions512</EnableEnhancedInstructionSet>
     </ClCompile>
     <ClCompile Include="rghd_kernels_neon.cpp" />
     <ClCompile Include="rghd_kernels_sse2.cpp" />
