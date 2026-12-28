@@ -79,7 +79,7 @@
     </h2>
     <P>
       The binary package contains RemoveGrainHD.dll for Windows x86, x64 and ARM64, and libremovegrainhd.dylib for macOS
-      (arm64 and x86-64, not tested on a Mac). Copy the right one to the plugin directory of Avisynth. For Linux it has to be
+      (arm64 and x86-64, tested on macOS 15). Copy the right one to the plugin directory of Avisynth. For Linux it has to be
       built from the source, see README.md.
     </P>
     <h2>
@@ -1741,7 +1741,7 @@ function ControlledSharpen(clip input, float amount)
         Fix: weight is limited to 0..100<br>
         Planes smaller than the box are processed<br>
         Pass frame properties, MT mode: MT_NICE_FILTER<br>
-        Builds for Windows ARM64, Linux (x86-64, aarch64) and macOS (arm64, x86-64; not tested on a Mac)<br>
+        Builds for Windows ARM64, Linux (x86-64, aarch64) and macOS (arm64, x86-64)<br>
         Documentation: statements tested, errors corrected, measurements added
       </li>
     </ul>

@@ -5,7 +5,7 @@ rem (cmake\toolchains\clang-macos.cmake; the setup is the one of the AviSynth+ m
 rem docs: contributing/cross_macos.rst). The two builds are joined into a universal dylib
 rem (scripts\macho_lipo.py: llvm-mingw has no lipo).
 rem Output: out\macOS\universal\libremovegrainhd.dylib
-rem Compiles and links only: running needs a Mac.
+rem Compiles and links only: running needs a Mac, see tests\ci\README.md.
 rem
 rem   LLVM_MINGW_ROOT  llvm-mingw installation
 rem   MACOS_SDK        the extracted MacOSX.sdk

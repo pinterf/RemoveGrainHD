@@ -5,7 +5,7 @@ type modes of RemoveGrain and Repair for boxes of any size, not only 3x3.
 
 * Formats: all planar ones, 8-16 bit integer and 32 bit float
 * Builds: Windows x86, x64 and ARM64 (`RemoveGrainHD.dll`), Linux x86-64 and aarch64 (`libremovegrainhd.so`),
-  macOS arm64 and x86-64 (`libremovegrainhd.dylib`; built, but not tested on a Mac)
+  macOS arm64 and x86-64 (`libremovegrainhd.dylib`, macOS 11.0 and 10.15 or newer; tested on macOS 15)
 * License: GPL v2 or later
 
 Source: https://github.com/pinterf/RemoveGrainHD
