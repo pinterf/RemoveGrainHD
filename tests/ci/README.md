@@ -14,6 +14,12 @@ branch, so `main` is not touched.
 4. Look at the Actions tab, or `gh run list -R pinterf/RemoveGrainHD -b ci-test`, `gh run view --log`.
 5. Remove the branch and the folder.
 
+The wait for a macOS machine can be long, and on busy weekdays the jobs may get none at all: push at a quiet time.
+
+AviSynth+ on Apple silicon: in the cross-built packages r5164 to r5193 no script error can leave `Eval`, the process is
+aborted (empty unwind entries as described in `CMakeLists.txt`, in the core). `plugin_test` fails there at the error
+messages, after the filters. Set a newer package in `ci-test.yml` when there is one.
+
 ## What is checked
 
 `macos-15` (Apple silicon), `macos-15-intel`, and `macos-15` again with the x86_64 code under Rosetta 2:

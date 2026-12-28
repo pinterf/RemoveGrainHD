@@ -38,6 +38,7 @@ namespace {
 
 std::mt19937 rng(12345); // its sequence is given by the standard, the distributions are not
 
+// One call per statement or initializer: the order of calls inside an expression is up to the compiler
 int random_int(int min, int max) { return min + (int)(rng() % (uint32_t)(max - min + 1)); }
 
 struct Format {
@@ -160,8 +161,10 @@ void report(const char* what, const std::string& call) {
 // parameter list with a random radius for luma and sometimes for chroma, and random ranks
 std::string random_parameters(const char* rank_name) {
   std::string p = ", radius=" + std::to_string(random_int(1, 6));
-  if (random_int(0, 1))
-    p += ", radius_y=" + std::to_string(random_int(0, 5)) + ", yradius_y=" + std::to_string(random_int(1, 5));
+  if (random_int(0, 1)) {
+    p += ", radius_y=" + std::to_string(random_int(0, 5));
+    p += ", yradius_y=" + std::to_string(random_int(1, 5));
+  }
   if (rank_name && random_int(0, 1))
     p += std::string(", ") + rank_name + "=" + std::to_string(random_int(1, 60));
   return p;
@@ -190,8 +193,10 @@ void test_filters(int rounds, IScriptEnvironment* env) {
     else if ((filter == 1 || filter == 3) && random_int(0, 1))
       call += ", repair=b";
     call += random_parameters(filter == 0 || filter == 1 || filter == 3 ? "rank" : filter == 6 ? nullptr : "pixels");
-    if (filter == 1 && random_int(0, 3) == 0)
-      call += ", rank_y=" + std::to_string(random_int(-3, 30)) + ", urank_y=" + std::to_string(random_int(1, 60));
+    if (filter == 1 && random_int(0, 3) == 0) {
+      call += ", rank_y=" + std::to_string(random_int(-3, 30));
+      call += ", urank_y=" + std::to_string(random_int(1, 60));
+    }
     const std::string text = std::string(format.name) + " " + std::to_string(width) + "x" + std::to_string(height) + " " + call + ")";
     const int n = random_int(0, 7);
 
