@@ -328,4 +328,5 @@ g++ -std=c++17 -O2 -IRemoveGrainHD/include tests/vs_test.cpp -o vs_test -ldl
 ./vs_test <full path of the plugin> [rounds]
 ```
 
-On Windows without `-ldl`. `avisynth.dll` and `vapoursynth.dll` have to be found on the PATH.
+On Windows without `-ldl`. `avisynth.dll` and `libvapoursynth.dll` (older versions: `vapoursynth.dll`)
+have to be found on the PATH.

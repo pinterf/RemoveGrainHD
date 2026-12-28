@@ -367,7 +367,10 @@ void test_errors() {
 
 VSGetVapourSynthAPI load_vapoursynth() {
 #ifdef _WIN32
-  const HMODULE library = LoadLibraryA("VapourSynth.dll"); // on the PATH
+  // on the PATH. The Python package of the newer versions has another name (seen in R83)
+  HMODULE library = LoadLibraryA("libvapoursynth.dll");
+  if (!library)
+    library = LoadLibraryA("VapourSynth.dll");
   if (!library)
     return nullptr;
   FARPROC address = GetProcAddress(library, "getVapourSynthAPI");

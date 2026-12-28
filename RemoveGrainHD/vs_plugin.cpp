@@ -16,6 +16,8 @@
 // Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA, or visit
 // http://www.gnu.org/copyleft/gpl.html .
 
+// VS_USE_API_41 and higher are not defined: the plugin asks for API 4.0, which every VapourSynth from R55 on has.
+// VapourSynth rejects a plugin with a higher minor version than its own.
 #include "vapoursynth/VapourSynth4.h"
 #include "rghd_cpu.h"
 #include "rghd_filter.h"
