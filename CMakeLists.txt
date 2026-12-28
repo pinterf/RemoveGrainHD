@@ -63,6 +63,9 @@ else()
   elseif(APPLE)
     # macOS uses Clang's linker, doesn't like --no-undefined
     set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,-undefined,error")
+    # Needed, not only smaller: on arm64 lld writes an empty unwind entry for each object file without code (the kernels
+    # of the other processors), at the address of the next function. An exception cannot pass that function.
+    set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,-dead_strip")
   elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     # make sure there are no undefined symbols
     set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,--no-undefined")
