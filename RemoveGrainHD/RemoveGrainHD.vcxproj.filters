@@ -39,7 +39,13 @@
     <ClCompile Include="avs_plugin.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="rghd_cpu.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="rghd_filter.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="vs_plugin.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
@@ -51,6 +57,12 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\avisynth_c_loader_common.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\vapoursynth\VapourSynth4.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="rghd_cpu.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="rghd_filter.h">

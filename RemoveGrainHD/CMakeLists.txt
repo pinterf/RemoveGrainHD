@@ -48,9 +48,9 @@ if(WIN32)
 endif()
 
 target_include_directories(${PluginName} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-# dedicated include dir for avisynth_c.h
+# dedicated include dir for avisynth_c.h, VapourSynth4.h
 target_include_directories(${PluginName} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-# avisynth_c_loader.hpp: dlopen. AviSynth is not linked
+# avisynth_c_loader.hpp: dlopen. Neither AviSynth nor VapourSynth is linked
 target_link_libraries(${PluginName} PRIVATE ${CMAKE_DL_LIBS})
 
 # Core test program: the cores without the AviSynth front end (no avisynth.h include directory)

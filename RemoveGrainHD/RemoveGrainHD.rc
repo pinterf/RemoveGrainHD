@@ -30,7 +30,7 @@ BEGIN
         BEGIN
             VALUE "Comments", "Quantile, RemoveGrainHD, SmartMedian, SmartMedian2, RankRepair, TemporalRemoveGrainHD, TemporalSmartMedian"
             VALUE "CompanyName", "Kassandro, pinterf"
-            VALUE "FileDescription", "RemoveGrainHD denoisers with large radius for AviSynth"
+            VALUE "FileDescription", "RemoveGrainHD denoisers with large radius for AviSynth and VapourSynth"
             VALUE "FileVersion", VER_FILEVERSION_STR
             VALUE "InternalName", "RemoveGrainHD"
             VALUE "LegalCopyright", L"Copyright (C) 2005-2009 Rainer Wittmann, 2021-2026 Ferenc Pint\x00E9r et al., GPL v2 or later"

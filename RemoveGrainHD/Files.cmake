@@ -5,4 +5,5 @@ file(GLOB RemoveGrainHD_Sources RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
   "include/*.h"
   "include/*.hpp"
   "include/avs/*.h"
+  "include/vapoursynth/*.h"
 )

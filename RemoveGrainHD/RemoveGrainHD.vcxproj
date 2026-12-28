@@ -108,6 +108,7 @@
   <ItemGroup>
     <ClCompile Include="avs_plugin.cpp" />
     <ClCompile Include="rghd_core.cpp" />
+    <ClCompile Include="rghd_cpu.cpp" />
     <ClCompile Include="rghd_filter.cpp" />
     <ClCompile Include="rghd_kernels_avx2.cpp">
       <EnableEnhancedInstructionSet>AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
@@ -119,12 +120,15 @@
     <ClCompile Include="rghd_kernels_sse2.cpp" />
     <ClCompile Include="rghd_network.cpp" />
     <ClCompile Include="rghd_simd.cpp" />
+    <ClCompile Include="vs_plugin.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\avisynth_c.h" />
     <ClInclude Include="include\avisynth_c_loader.hpp" />
     <ClInclude Include="include\avisynth_c_loader_common.h" />
+    <ClInclude Include="include\vapoursynth\VapourSynth4.h" />
     <ClInclude Include="rghd_core.h" />
+    <ClInclude Include="rghd_cpu.h" />
     <ClInclude Include="rghd_filter.h" />
     <ClInclude Include="rghd_kernels.h" />
     <ClInclude Include="rghd_network.h" />
