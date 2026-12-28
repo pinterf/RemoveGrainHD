@@ -1746,6 +1746,8 @@ function ControlledSharpen(clip input, float amount)
         One more Windows build (MSVC_XP), for Windows XP, 7 and 8<br>
         Builds for Windows ARM64, Linux (x86-64, aarch64) and macOS (arm64, x86-64)<br>
         Documentation: statements tested, errors corrected, measurements added<br>
+        Hint: "rank" is the position in the sorted values of the box, not a pixel value. 5x5 box: 1 is the minimum, 13 the
+        median, 25 the maximum. "urank" is the upper rank (not the U plane), counted from the maximum: urank_y, urank_u, urank_v<br>
         Note: version 0.8 was made with heavy AI assistance (Claude Opus 5.6, Anthropic): bug hunt, rewrite of the core,
         high bit depth, SIMD and NEON code, builds, tests, measurements and documentation. Directed and reviewed by pinterf.
       </li>

@@ -54,6 +54,15 @@ Note: the DLL of the old v0.5, `RemoveGrainHDS.dll`, must be deleted to avoid a 
 
 "Box" is the rectangle around the pixel, (2\*radius + 1) x (2\*yradius + 1) pixels. The pixel itself belongs to it.
 
+"Rank" is a position, not a pixel value or a threshold: sort the values of the box from the smallest to the largest one, the
+rank tells which one is taken. In a 5x5 box (25 values) rank 1 is the minimum, 13 the median, 25 the maximum.
+
+"urank" is the upper rank, for the upper limit, counted from the other end: 1 is the maximum. The "u" is not the U plane, the
+plane is the last letter: `urank_y`, `urank_u`, `urank_v`. There is no `urank` for all planes; the default is the rank.
+
+Example, a 3x3 box with the pixel 99 in the middle, sorted: 12 15 15 18 20 21 25 30 99. `Quantile` gives 20 (rank 5, the
+median). `RemoveGrainHD` with rank 2 allows 15 (2nd smallest) to 30 (2nd largest), so 99 becomes 30.
+
 | function | what it does |
 |---|---|
 | `Quantile` | Replaces the pixel by the `rank`-th smallest one of the box. Default: the median. |
