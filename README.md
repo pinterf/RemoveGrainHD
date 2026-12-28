@@ -8,6 +8,19 @@ type modes of RemoveGrain and Repair for boxes of any size, not only 3x3.
   macOS arm64 and x86-64 (`libremovegrainhd.dylib`, macOS 11.0 and 10.15 or newer; tested on macOS 15)
 * License: GPL v2 or later
 
+## Requirements (Windows)
+
+The x86 and x64 DLLs need the Microsoft Visual C++ Redistributable, x86 for the 32 bit and x64 for the 64 bit plugin:
+
+| Build | Windows | Visual C++ Redistributable |
+|---|---|---|
+| `ClangCL` | 10 and 11 | the latest: [x86](https://aka.ms/vc14/vc_redist.x86.exe), [x64](https://aka.ms/vc14/vc_redist.x64.exe) |
+| `MSVC_XP` | 7 SP1, 8, 8.1 | 14.44, the last one for Windows 7: [x86](https://aka.ms/vs/17/release/vc_redist.x86.exe), [x64](https://aka.ms/vs/17/release/vc_redist.x64.exe) |
+| `MSVC_XP` | XP SP3, Vista | 14.28.29213 or 14.27, newer ones do not run on XP |
+
+The current AviSynth+ needs the same ones. With an older AviSynth (e.g. classic 2.6) the installed runtime may be too old:
+the plugin does not load, or it crashes, until the runtime is updated. The ARM64 DLL does not need it.
+
 Source: https://github.com/pinterf/RemoveGrainHD
 Avisynth wiki: http://avisynth.nl/index.php/RemoveGrainHD
 Forum: https://forum.doom9.org/showthread.php?t=129539
