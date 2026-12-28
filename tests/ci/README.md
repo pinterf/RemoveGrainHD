@@ -14,11 +14,12 @@ branch, so `main` is not touched.
 4. Look at the Actions tab, or `gh run list -R pinterf/RemoveGrainHD -b ci-test`, `gh run view --log`.
 5. Remove the branch and the folder.
 
-The wait for a macOS machine can be long, and on busy weekdays the jobs may get none at all: push at a quiet time.
+The wait for a macOS machine can be long, and on busy weekdays the jobs may get none at all: push at a quiet time. A job cancelled after 15 minutes without any step
+had no machine, it is not a failed test: `gh run rerun <run id>`.
 
 AviSynth+ on Apple silicon: in the cross-built packages r5164 to r5193 no script error can leave `Eval`, the process is
 aborted (empty unwind entries as described in `CMakeLists.txt`, in the core). `plugin_test` fails there at the error
-messages, after the filters. Set a newer package in `ci-test.yml` when there is one.
+messages, after the filters. Fixed in AviSynth+ a7687ac1 (r5194): set a newer package in `ci-test.yml` when there is one.
 
 ## What is checked
 
