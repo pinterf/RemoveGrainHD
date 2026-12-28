@@ -151,18 +151,28 @@ other filters use C code. All versions give the same result.
 If the processor does not have the requested one, the best one below it is used. The numbers are the ones of MaskTools2
 and `Expr` (`RemoveGrain` of RgTools differs: 4 is AVX2).
 
-Frames per second, one 1920x1080 plane, 8 bit, one thread; i7-11700 and Raspberry Pi 5 (NEON):
+Frames per second, one 1920x1080 plane, 8 bit, one thread; in brackets: times the speed of C on the same processor.
 
-| | AVX2 | AVX-512 | NEON |
+| i7-11700 | C | AVX2 | AVX-512 |
 |---|---|---|---|
-| `Quantile(radius=1)` | 1175 | 1510 | 318 |
-| `Quantile(radius=2)` | 336 | 434 | 97 |
-| `Quantile(radius=3)` | 118 | 160 | 34 |
-| `RemoveGrainHD(radius=1)` | 930 | 1128 | 248 |
-| `RemoveGrainHD(radius=2)` | 278 | 331 | 85 |
-| `RemoveGrainHD(radius=3)` | 138 | 192 | 43 |
+| `Quantile(radius=1)` | 33 | 1175 (36x) | 1510 (46x) |
+| `Quantile(radius=2)` | 31 | 336 (11x) | 434 (14x) |
+| `Quantile(radius=3)` | 29 | 118 (4x) | 160 (5.5x) |
+| `RemoveGrainHD(radius=1)` | 24 | 930 (39x) | 1128 (47x) |
+| `RemoveGrainHD(radius=2)` | 22 | 278 (13x) | 331 (15x) |
+| `RemoveGrainHD(radius=3)` | 22 | 138 (6x) | 192 (9x) |
 
-16 bit takes about 2 times as long, 32 bit float 4 to 5 times.
+| Raspberry Pi 5 | C | NEON |
+|---|---|---|
+| `Quantile(radius=1)` | 13 | 318 (24x) |
+| `Quantile(radius=2)` | 15 | 97 (6.5x) |
+| `Quantile(radius=3)` | 13 | 34 (2.6x) |
+| `RemoveGrainHD(radius=1)` | 12 | 248 (20x) |
+| `RemoveGrainHD(radius=2)` | 10 | 85 (8x) |
+| `RemoveGrainHD(radius=3)` | 10 | 43 (4x) |
+
+The speed of the C code depends on the picture, it is slower on strong noise; the SIMD speed does not. With SIMD, 16 bit takes
+about 2 times as long, 32 bit float 4 to 5 times.
 
 ## Building
 
