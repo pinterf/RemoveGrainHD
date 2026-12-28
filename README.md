@@ -28,6 +28,9 @@ Forum: https://forum.doom9.org/showthread.php?t=129539
 The full documentation, with examples, measurements and the change log, is
 [RemoveGrainHD.htm](RemoveGrainHD/documentation/RemoveGrainHD.htm). This page is a short reference.
 
+Version 0.8 was made with heavy AI assistance (Claude Opus 5.6, Anthropic): bug hunt, rewrite of the core, high bit depth,
+SIMD and NEON code, builds, tests, measurements and documentation. Directed and reviewed by pinterf.
+
 Note: the DLL of the old v0.5, `RemoveGrainHDS.dll`, must be deleted to avoid a collision.
 
 ## Contents
@@ -106,6 +109,8 @@ RankRepair(clip, clip, int "radius", int "radius_y", int "yradius_y", int "radiu
   counted.
 * `restore_chroma` (default false): U and V are copied from the second clip.
 * `planar`: dummy, exists for compatibility reasons.
+* Values out of range give no error, they are limited: `rank` and `pixels` to 1 up to the number of values in the box,
+  `weight` to 0 to 100.
 * Near the borders the box is cut off at the edge of the plane, the ranks are reduced with its size.
 * The temporal filters do not change the first and the last frame.
 
@@ -171,8 +176,8 @@ Frames per second, one 1920x1080 plane, 8 bit, one thread; in brackets: times th
 | `RemoveGrainHD(radius=2)` | 10 | 85 (8x) |
 | `RemoveGrainHD(radius=3)` | 10 | 43 (4x) |
 
-The speed of the C code depends on the picture, it is slower on strong noise; the SIMD speed does not. With SIMD, 16 bit takes
-about 2 times as long, 32 bit float 4 to 5 times.
+The speed of the C code depends on the picture, it is much slower on strong noise; the SIMD speed changes less. With SIMD,
+16 bit takes about 2 times as long, 32 bit float 4 to 5 times.
 
 ## Building
 
