@@ -3,5 +3,6 @@ file(GLOB RemoveGrainHD_Sources RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
   "*.h"
 
   "include/*.h"
+  "include/*.hpp"
   "include/avs/*.h"
 )

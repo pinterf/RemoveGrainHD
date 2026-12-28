@@ -88,6 +88,10 @@
     <ClCompile>
       <EnableEnhancedInstructionSet>StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
     </ClCompile>
+    <Link>
+      <!-- the undecorated name of the C entry point for classic AviSynth 2.6 -->
+      <ModuleDefinitionFile>RemoveGrainHD_win32.def</ModuleDefinitionFile>
+    </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Release_v141_xp'">
     <ClCompile>
@@ -102,8 +106,9 @@
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="RemoveGrainHD.cpp" />
+    <ClCompile Include="avs_plugin.cpp" />
     <ClCompile Include="rghd_core.cpp" />
+    <ClCompile Include="rghd_filter.cpp" />
     <ClCompile Include="rghd_kernels_avx2.cpp">
       <EnableEnhancedInstructionSet>AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
     </ClCompile>
@@ -116,14 +121,18 @@
     <ClCompile Include="rghd_simd.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="include\avisynth.h" />
+    <ClInclude Include="include\avisynth_c.h" />
+    <ClInclude Include="include\avisynth_c_loader.hpp" />
+    <ClInclude Include="include\avisynth_c_loader_common.h" />
     <ClInclude Include="rghd_core.h" />
+    <ClInclude Include="rghd_filter.h" />
     <ClInclude Include="rghd_kernels.h" />
     <ClInclude Include="rghd_network.h" />
     <ClInclude Include="rghd_simd.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="documentation\RemoveGrainHD.htm" />
+    <None Include="RemoveGrainHD_win32.def" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="RemoveGrainHD.rc" />
