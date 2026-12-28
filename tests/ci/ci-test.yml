@@ -1,0 +1,114 @@
+# Test of the cross-built plugin (build_release.bat) on GitHub's macOS and Windows ARM64 machines.
+# Lives only on a throwaway branch (see README.md here), next to the built files and a source snapshot;
+# it runs when that branch is pushed.
+name: Platform test
+
+on:
+  push:
+    branches: [ci-test]
+
+permissions:
+  contents: read
+
+env:
+  AVS_RELEASE: https://github.com/pinterf/AviSynthPlus/releases/download/v3.7.7pre-r5193
+  AVS_NAME: AviSynthPlus_3.7.7pre_r5193_20261223
+  PLUGIN_ROUNDS: 500   # the hash in expected_plugin.txt belongs to this number
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]   # Apple silicon, Intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: System
+        run: |
+          sw_vers
+          uname -m
+          sysctl -n machdep.cpu.brand_string
+          sysctl -n machdep.cpu.leaf7_features 2>/dev/null || true
+          clang++ --version
+
+      - name: The cross-built dylib (both architectures, signature, imports, minimum macOS)
+        run: |
+          D=dist/macOS/libremovegrainhd.dylib
+          lipo "$D" -verify_arch arm64 x86_64
+          codesign -dv "$D" 2>&1 | grep -E 'Format|Signature' || true
+          otool -L "$D"
+          for a in arm64 x86_64; do otool -arch $a -l "$D" | grep -A4 LC_BUILD_VERSION | grep -E 'minos|sdk'; done
+
+      - name: Native build (Apple clang)
+        run: |
+          cmake -S src -B b -DCMAKE_BUILD_TYPE=Release -DRGHD_BUILD_TESTS=ON -DCMAKE_CXX_FLAGS=-Wall
+          cmake --build b --parallel 4
+
+      - name: Core test
+        run: |
+          b/RemoveGrainHD/rghd_core_test | tee core.txt
+          grep hash core.txt | diff - expected_core.txt
+
+      - name: Install AviSynth+, build the test host
+        if: ${{ !cancelled() }}
+        run: |
+          curl -fsSL --retry 3 -o avs.pkg "$AVS_RELEASE/${AVS_NAME}_macOS_10.15%2B_universal.pkg"
+          sudo installer -pkg avs.pkg -target /
+          ls -la /usr/local/lib/libavisynth*
+          clang++ -std=c++17 -O2 -Wall -arch arm64 -arch x86_64 -Isrc/RemoveGrainHD/include src/tests/plugin_test.cpp -o plugin_test
+
+      - name: The cross-built dylib in AviSynth+
+        if: ${{ !cancelled() }}
+        run: |
+          ./plugin_test "$PWD/dist/macOS/libremovegrainhd.dylib" $PLUGIN_ROUNDS | tee plugin_cross.txt
+          grep hash plugin_cross.txt | diff - expected_plugin.txt
+
+      - name: The native dylib in AviSynth+
+        if: ${{ !cancelled() }}
+        run: |
+          ./plugin_test "$PWD/b/RemoveGrainHD/libremovegrainhd.dylib" $PLUGIN_ROUNDS | tee plugin_native.txt
+          grep hash plugin_native.txt | diff - expected_plugin.txt
+
+      - name: x86_64 under Rosetta 2 (Apple silicon only)
+        if: ${{ !cancelled() && runner.arch == 'ARM64' }}
+        continue-on-error: true   # Rosetta may be missing
+        run: |
+          sudo softwareupdate --install-rosetta --agree-to-license || true
+          cmake -S src -B bx -DCMAKE_BUILD_TYPE=Release -DRGHD_BUILD_TESTS=ON -DCMAKE_OSX_ARCHITECTURES=x86_64
+          cmake --build bx --parallel 4
+          arch -x86_64 bx/RemoveGrainHD/rghd_core_test | tee core_rosetta.txt
+          grep hash core_rosetta.txt | diff - expected_core.txt
+          arch -x86_64 ./plugin_test "$PWD/dist/macOS/libremovegrainhd.dylib" $PLUGIN_ROUNDS | tee plugin_rosetta.txt
+          grep hash plugin_rosetta.txt | diff - expected_plugin.txt
+
+  windows-arm64:
+    runs-on: windows-11-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: System
+        run: |
+          uname -a
+          echo "$PROCESSOR_IDENTIFIER, $NUMBER_OF_PROCESSORS processors"
+
+      - name: Core test
+        run: |
+          dist/ARM64/core_test.exe | tr -d '\r' | tee core.txt
+          grep hash core.txt | diff - expected_core.txt
+
+      - name: The DLL in AviSynth+
+        if: ${{ !cancelled() }}
+        run: |
+          curl -fsSL --retry 3 -o avs.7z "$AVS_RELEASE/$AVS_NAME-filesonly.7z"
+          7z e -y -odist/ARM64 avs.7z "$AVS_NAME-filesonly/arm64/bin/AviSynth.dll" | tail -3
+          cd dist/ARM64
+          ./plugin_test.exe RemoveGrainHD.dll $PLUGIN_ROUNDS | tr -d '\r' | tee ../../plugin.txt
+          grep hash ../../plugin.txt | diff - ../../expected_plugin.txt

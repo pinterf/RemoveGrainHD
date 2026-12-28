@@ -1,0 +1,4 @@
+quantile       4000 outputs, 0 differ from the reference, hash 51dbd40757a5bcd2
+rank_limit     4000 outputs, 0 differ from the reference, hash dbc2f60fa115fab8
+smart_median   4000 outputs, 0 differ from the reference, hash f2b9df511844a9ed
+rank_repair    4000 outputs, 0 differ from the reference, hash f175c38e8b816059
