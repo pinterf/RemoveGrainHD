@@ -1,6 +1,6 @@
 # RemoveGrainHD
 
-A collection of denoising filters for AviSynth+ (and classic AviSynth 2.6) by Rainer Wittmann (Kassandro): the median
+A collection of denoising filters for AviSynth+ (and classic AviSynth 2.6) and VapourSynth by Rainer Wittmann (Kassandro): the median
 type modes of RemoveGrain and Repair for boxes of any size, not only 3x3.
 
 * Formats: all planar ones, 8-16 bit integer and 32 bit float
@@ -36,6 +36,7 @@ Note: the DLL of the old v0.5, `RemoveGrainHDS.dll`, must be deleted to avoid a 
 ## Contents
 
 - [Formats](#formats)
+- [AviSynth and VapourSynth](#avisynth-and-vapoursynth)
 - [Functions](#functions)
 - [Common parameters](#common-parameters)
 - [Planes which are not filtered](#planes-which-are-not-filtered)
@@ -50,6 +51,29 @@ Note: the DLL of the old v0.5, `RemoveGrainHDS.dll`, must be deleted to avoid a 
 * The alpha plane is copied.
 * YUY2 and packed RGB (RGB24, RGB32, ...) give an error. Convert them first, e.g. `ConvertToYV16()` or
   `ConvertToPlanarRGB()`. 16 bit float is not supported.
+
+## AviSynth and VapourSynth
+
+The same file is a plugin for both.
+
+**AviSynth**: a C interface plugin since version 0.9.
+
+* AviSynth+: `LoadPlugin` or the plugin folder, as before.
+* Classic AviSynth 2.6: only `LoadCPlugin("RemoveGrainHD.dll")` works, `LoadPlugin` says "not an AviSynth 2.6 or 2.5 plugin".
+* Frame properties are passed from AviSynth+ 3.7.2 on (64 bit: 3.7.1).
+
+**VapourSynth**: R55 or newer (API 4), namespace `removegrainhd`:
+
+```
+core.std.LoadPlugin("RemoveGrainHD.dll")   # not needed if it is in the plugin folder
+clip = core.removegrainhd.RemoveGrainHD(clip, radius=2)
+clip = core.removegrainhd.RankRepair(clip, clip2=original, radius=1)
+```
+
+* Functions, parameters, defaults and output are the same as in AviSynth. The second clip of `SmartMedian2` and `RankRepair`
+  is `clip2`. There is no `planar`.
+* RGB: `_y` is G, `_u` is B, `_v` is R, as in AviSynth.
+* 8 to 16 bit integer and 32 bit float, constant format and size. VapourSynth clips have no alpha plane.
 
 ## Functions
 
@@ -291,3 +315,17 @@ cmake -B build -S . -DRGHD_BUILD_TESTS=ON
 cmake --build build
 build/RemoveGrainHD/rghd_core_test
 ```
+
+### Plugin tests
+
+`tests/plugin_test.cpp` loads the plugin into AviSynth+, `tests/vs_test.cpp` into VapourSynth and AviSynth+ together, and
+compares the two outputs. Both are programs of one file, e.g.:
+
+```
+g++ -std=c++17 -O2 -IRemoveGrainHD/include tests/plugin_test.cpp -o plugin_test -ldl
+g++ -std=c++17 -O2 -IRemoveGrainHD/include tests/vs_test.cpp -o vs_test -ldl
+./plugin_test <full path of the plugin> [rounds]
+./vs_test <full path of the plugin> [rounds]
+```
+
+On Windows without `-ldl`. `avisynth.dll` and `vapoursynth.dll` have to be found on the PATH.

@@ -12,8 +12,8 @@
 
 </head>
   <body text="#000000" bgColor="#ffcc99">
-    <h1><FONT size="7">RemoveGrainHD&nbsp;</FONT><FONT size="7">0.8</FONT></h1>
-    <h3>A collection of &nbsp;Avisynth denoising filters</h3>
+    <h1><FONT size="7">RemoveGrainHD&nbsp;</FONT><FONT size="7">0.9</FONT></h1>
+    <h3>A collection of &nbsp;Avisynth and VapourSynth denoising filters</h3>
     <p><b>By Rainer Wittmann</b></p>
     <p><b>Project is maintained at <a href="https://github.com/pinterf/RemoveGrainHD">https://github.com/pinterf/RemoveGrainHD</a> from 2021</b></p>
     <p><b>Avisynth wiki: <a href="http://avisynth.nl/index.php/RemoveGrainHD"> http://avisynth.nl/index.php/RemoveGrainHD</a></b></p>
@@ -83,6 +83,15 @@
       two builds: ClangCL for Windows 10 and 11, MSVC_XP for Windows XP and Windows 7. Both need the
       Microsoft Visual C++ Redistributable, ClangCL the latest one; the versions are in README.md. For Linux it has to be
       built from the source, see README.md.
+    </P>
+    <P>
+      Classic Avisynth 2.6 needs LoadCPlugin("RemoveGrainHD.dll"), LoadPlugin does not work there (since version 0.9, which uses
+      the C interface). Avisynth+ loads it as before.
+    </P>
+    <P>
+      The same file is a VapourSynth plugin (R55 or newer), the functions are in core.removegrainhd, e.g.
+      core.removegrainhd.RemoveGrainHD(clip, radius=2). Parameters, defaults and output are the ones of Avisynth described here; the
+      second clip of SmartMedian2 and RankRepair is called clip2, planar does not exist, and there is no alpha plane.
     </P>
     <h2>
       <FONT size="6">Common to all filters</FONT>
@@ -1741,6 +1750,13 @@ function ControlledSharpen(clip input, float amount)
       <li>
         <strong>Version 0.7</strong> (2021.02.25) : (pinterf)<br>
         Add Y8, YV16, YV411, YV24, Planar RGB support
+      </li>
+      <li>
+        <strong>Version 0.9</strong> (not released yet) : (pinterf)<br>
+        VapourSynth support (API 4, R55 or newer): core.removegrainhd, in the same file<br>
+        Avisynth: C interface instead of C++. Classic Avisynth 2.6 needs LoadCPlugin now<br>
+        Frame properties are passed from Avisynth+ 3.7.2 on (64 bit: 3.7.1)<br>
+        The output of the filters has not changed
       </li>
       <li>
         <strong>Version 0.8</strong> (2026.12.28) : (pinterf)<br>
