@@ -13,6 +13,9 @@ permissions:
 env:
   AVS_RELEASE: https://github.com/pinterf/AviSynthPlus/releases/download/v3.7.7pre-r5193
   AVS_NAME: AviSynthPlus_3.7.7pre_r5193_20261223
+  AVS_SOURCE: adcfaa29e112ae1b0d7221f8548998ca66625649 # AviSynth+ for Apple silicon, see "Build AviSynth+"
+  VS_VERSION: 83       # VapourSynth, the Python package
+  VS_ROUNDS: 250
   PLUGIN_ROUNDS: 500   # the hash in expected_plugin.txt belongs to this number
 
 defaults:
@@ -63,18 +66,48 @@ jobs:
           sudo installer -pkg avs.pkg -target /
           ls -la /usr/local/lib/libavisynth*
           clang++ -std=c++17 -O2 -Wall -arch arm64 -arch x86_64 -Isrc/RemoveGrainHD/include src/tests/plugin_test.cpp -o plugin_test
+          clang++ -std=c++17 -O2 -Wall -Isrc/RemoveGrainHD/include src/tests/vs_test.cpp -o vs_test
+
+      # The test packages r5164-r5193, cross-built on Windows, abort at any script error on arm64: they were linked by lld
+      # without -dead_strip. Native builds are right, so are cross builds from a7687ac1 on: not needed with a newer package
+      - name: Build AviSynth+ (Apple silicon only)
+        if: ${{ !cancelled() && runner.arch == 'ARM64' }}
+        run: |
+          # not a shallow clone: the version number comes from the tags and the history
+          git clone -q --filter=blob:none --no-checkout https://github.com/AviSynth/AviSynthPlus.git avs && cd avs
+          git checkout -q $AVS_SOURCE
+          cmake -S . -B b -DCMAKE_BUILD_TYPE=Release -DENABLE_PLUGINS=OFF -DCMAKE_INSTALL_PREFIX="$PWD/../avs_native" > cmake.txt || { cat cmake.txt; exit 1; }
+          cmake --build b --parallel 4 > build.txt 2>&1 || { tail -50 build.txt; exit 1; }
+          cmake --install b > /dev/null
+          ls -la ../avs_native/lib
+
+      # DYLD_LIBRARY_PATH (set for the test programs only): avs_native before /usr/local/lib, on Intel it does not exist.
+      # macOS does not search /usr/local/lib by itself for a name without path
+      - name: VapourSynth
+        if: ${{ !cancelled() }}
+        run: |
+          python3 -m pip download -q --no-deps --only-binary=:all: --python-version 3.12 --platform macosx_13_0_$(uname -m) -d whl vapoursynth==$VS_VERSION
+          unzip -q whl/*.whl -d vs
+          ln -s libvapoursynth.4.dylib vs/vapoursynth/libvapoursynth.dylib
+          ls -la vs/vapoursynth/*.dylib
 
       - name: The cross-built dylib in AviSynth+
         if: ${{ !cancelled() }}
         run: |
-          ./plugin_test "$PWD/dist/macOS/libremovegrainhd.dylib" $PLUGIN_ROUNDS | tee plugin_cross.txt
+          DYLD_LIBRARY_PATH="$PWD/avs_native/lib" ./plugin_test "$PWD/dist/macOS/libremovegrainhd.dylib" $PLUGIN_ROUNDS | tee plugin_cross.txt
           grep hash plugin_cross.txt | diff - expected_plugin.txt
 
       - name: The native dylib in AviSynth+
         if: ${{ !cancelled() }}
         run: |
-          ./plugin_test "$PWD/b/RemoveGrainHD/libremovegrainhd.dylib" $PLUGIN_ROUNDS | tee plugin_native.txt
+          DYLD_LIBRARY_PATH="$PWD/avs_native/lib" ./plugin_test "$PWD/b/RemoveGrainHD/libremovegrainhd.dylib" $PLUGIN_ROUNDS | tee plugin_native.txt
           grep hash plugin_native.txt | diff - expected_plugin.txt
+
+      - name: The cross-built dylib in VapourSynth, compared to AviSynth+
+        if: ${{ !cancelled() }}
+        run: |
+          DYLD_LIBRARY_PATH="$PWD/avs_native/lib:/usr/local/lib:$PWD/vs/vapoursynth" ./vs_test "$PWD/dist/macOS/libremovegrainhd.dylib" $VS_ROUNDS | tee vs_cross.txt
+          grep '16 bit float' vs_cross.txt   # left out if AviSynth+ is older than interface V15
 
       - name: x86_64 under Rosetta 2 (Apple silicon only)
         if: ${{ !cancelled() && runner.arch == 'ARM64' }}

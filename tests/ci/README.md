@@ -17,9 +17,11 @@ branch, so `main` is not touched.
 The wait for a macOS machine can be long, and on busy weekdays the jobs may get none at all: push at a quiet time. A job cancelled after 15 minutes without any step
 had no machine, it is not a failed test: `gh run rerun <run id>`.
 
-AviSynth+ on Apple silicon: in the cross-built packages r5164 to r5193 no script error can leave `Eval`, the process is
-aborted (empty unwind entries as described in `CMakeLists.txt`, in the core). `plugin_test` fails there at the error
-messages, after the filters. Fixed in AviSynth+ a7687ac1 (r5194): set a newer package in `ci-test.yml` when there is one.
+AviSynth+ on Apple silicon: the test packages r5164 to r5193, cross-built on Windows, abort at any script error. They were
+linked by lld without `-Wl,-dead_strip`, which leaves empty unwind entries in the core (see `CMakeLists.txt`). Official
+releases and native builds are not affected. `plugin_test` fails there at the error messages, after the filters. The cross
+build has the option since AviSynth+ a7687ac1 (r5194): until there is a newer package, `ci-test.yml` builds AviSynth+ from its
+source (`AVS_SOURCE`), natively, for the tests on Apple silicon.
 
 ## What is checked
 
@@ -30,8 +32,10 @@ messages, after the filters. Fixed in AviSynth+ a7687ac1 (r5194): set a newer pa
 * `tests/core_test.cpp`: the filter cores against a simple reference, SIMD against C
 * `tests/plugin_test.cpp`: the release dylib and the native one in AviSynth+ (the universal package of the release given
   in `ci-test.yml`): all filters with random formats and parameters, `opt`, `Prefetch`, error messages
+* `tests/vs_test.cpp`: the release dylib in VapourSynth (Python package) and AviSynth+, the output must be the same, 16 bit
+  float included (not under Rosetta)
 
-`windows-11-arm`: `core_test` and `plugin_test` with the DLL of the release.
+`windows-11-arm`: `core_test` and `plugin_test` with the DLL of the release. There is no VapourSynth for it.
 
 The output must be the same on every platform: the hashes are compared to `expected_core.txt` and
 `expected_plugin.txt`, which come from x64 Windows. When the output of a filter or a test program changes, update them:
