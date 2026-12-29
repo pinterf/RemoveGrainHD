@@ -328,6 +328,12 @@ Output: `out\Linux\x86_64\libremovegrainhd.so`, `out\Linux\aarch64\libremovegrai
 `python scripts/make_wheels.py <release folder> [output folder]` makes only the wheels. It compiles nothing, it packs the files of the
 release. `tests/wheel_test.py` tests an installed wheel.
 
+A missing tool (VS 2022, llvm-mingw, macOS SDK, zig) only skips its builds, with a warning; the switches are described
+at the top of the file. Without zig there are no Linux files and no Linux wheels.
+
+The Linux files can come from elsewhere, too: put them into `Linux\x86_64` and `Linux\aarch64` of the release folder, then
+run `make_wheels.py`. They must not need a glibc newer than 2.27, nor libstdc++; the script checks this.
+
 ### Core test
 
 `tests/core_test.cpp` runs the filter cores without AviSynth, compares them to a simple reference, and every SIMD version of
