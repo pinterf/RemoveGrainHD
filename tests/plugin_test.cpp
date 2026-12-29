@@ -237,7 +237,7 @@ void test_filters(int rounds, IScriptEnvironment* env) {
 void test_errors(IScriptEnvironment* env) {
   env->SetVar("a", AVSValue(new NoiseClip(formats[0], 64, 48, 1)));
   int caught = 0;
-  const char* const calls[] = { "Quantile(a, opt=-1)", "Quantile(a, opt=7)", "RankRepair(a, a.ConvertBits(16))",
+  const char* const calls[] = { "Quantile(a, opt=-1)", "Quantile(a, opt=7)", "Quantile(a, radius=32768)", "RankRepair(a, a.ConvertBits(16))",
     "BlankClip(pixel_type=\"RGB32\").Quantile()", "BlankClip(pixel_type=\"YUY2\").SmartMedian()" };
   for (const char* call : calls) {
     try {

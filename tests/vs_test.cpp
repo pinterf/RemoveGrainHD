@@ -420,7 +420,7 @@ void test_errors() {
     { "Quantile", a, nullptr, nullptr, { { "opt", 7 } } }, { "Quantile", a, nullptr, nullptr, { { "opt", -1 } } },
     { "RankRepair", a, "clip2", b16, {} }, { "SmartMedian", b24, nullptr, nullptr, {} },
     { "TemporalSmartMedian", short_clip, nullptr, nullptr, {} }, { "RankRepair", a, nullptr, nullptr, {} },
-    { "Quantile", a, nullptr, nullptr, { { "planar", 1 } } },
+    { "Quantile", a, nullptr, nullptr, { { "planar", 1 } } }, { "SmartMedian", a, nullptr, nullptr, { { "yradius_y", 32768 } } },
   };
   int caught = 0;
   for (const Call& call : calls) {

@@ -30,6 +30,7 @@ namespace {
 
 constexpr int DEFAULT_RADIUS = 2;
 constexpr int MAX_WEIGHT = 100;
+constexpr int MAX_RADIUS = 32767; // the number of values, (2 * radius + 1)^2 * (weight + 2), has to fit into 64 bits
 
 // ------------------------------------------------------------
 // Parameters
@@ -48,21 +49,27 @@ int to_int(int64_t value) { return (int)std::clamp<int64_t>(value, INT_MIN, INT_
 
 const char* const PLANE_SUFFIX[3] = { "_y", "_u", "_v" };
 
+// Limited to -1 (every negative radius means the same: not processed) .. MAX_RADIUS + 1, which is an error in Filter::Filter:
+// the window size can be calculated before that, without an overflow
+int read_radius(const Arguments& args, const std::string& name, int default_radius) {
+  return std::clamp(args.get(name, default_radius), -1, MAX_RADIUS + 1);
+}
+
 // radius, radius_y, yradius_y, ...
 Params read_windows(const Arguments& args) {
-  const int radius = args.get("radius", DEFAULT_RADIUS);
+  const int radius = read_radius(args, "radius", DEFAULT_RADIUS);
   Params params{};
   for (int i = 0; i < 3; ++i) {
     const std::string suffix = PLANE_SUFFIX[i];
-    const int xradius = args.get("radius" + suffix, radius);
-    params[i].window = { xradius, args.get("yradius" + suffix, xradius) };
+    const int xradius = read_radius(args, "radius" + suffix, radius);
+    params[i].window = { xradius, read_radius(args, "yradius" + suffix, xradius) };
   }
   return params;
 }
 
 // ... with the ranks. rank_name: "rank" or "pixels". factor: number of values per window position
 Params read_params(const Arguments& args, const std::string& rank_name, bool has_urank, int factor, DefaultRank* default_rank) {
-  const int radius = args.get("radius", DEFAULT_RADIUS);
+  const int radius = read_radius(args, "radius", DEFAULT_RADIUS);
   const int rank = args.get(rank_name, to_int(factor * default_rank(radius, radius)));
   Params params = read_windows(args);
   for (int i = 0; i < 3; ++i) {
@@ -305,6 +312,10 @@ Filter::Filter(const char* name, const Arguments& args, const Params& _params, b
     error("float samples must have 16 or 32 bits");
   if (!info.is_float && (info.bits < 8 || info.bits > 16)) // VapourSynth only
     error("integer samples must have 8 to 16 bits");
+
+  for (int i = 0; i < info.plane_count; ++i)
+    if (std::max(params[i].window.xradius, params[i].window.yradius) > MAX_RADIUS)
+      error("radius must not be larger than 32767");
 
   // the output is as long as the shorter clip
   if (has_second) {

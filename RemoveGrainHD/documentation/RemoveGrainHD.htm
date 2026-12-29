@@ -103,7 +103,8 @@
         16 bit float (half; in Avisynth+ from interface V15 on) is processed as 32 bit float, the result is exact.</li>
       <li>For RGB clips the variables with _y belong to the G channel, the ones with _u to B, the ones with _v to R.</li>
       <li>radius, rank and pixels are for all channels, the variables with _y, _u and _v for a single one. There is no
-        yradius and no urank for all channels. yradius_y is the same as radius_y if it is not given.</li>
+        yradius and no urank for all channels. yradius_y is the same as radius_y if it is not given.
+        A radius over 32767 is an error.</li>
       <li>Planes which are not filtered (the output is always a new frame, the source is never overwritten):
         <table border="1">
           <tr><th>plane</th><th>content in the output</th></tr>
@@ -1760,6 +1761,7 @@ function ControlledSharpen(clip input, float amount)
         Avisynth: C interface instead of C++. Classic Avisynth 2.6 needs LoadCPlugin now<br>
         Frame properties are passed from Avisynth+ 3.7.2 on (64 bit: 3.7.1)<br>
         The output of the filters has not changed in the other formats
+        Fix: wrong output with a huge radius (over 1.5 billion, with weight over 150 million): over 32767 is an error now<br>
       </li>
       <li>
         <strong>Version 0.8</strong> (2026.12.28) : (pinterf)<br>
