@@ -41,6 +41,10 @@ if(MINGW)
   set_target_properties(${PluginName} PROPERTIES IMPORT_PREFIX "")
 endif()
 
+# Export the plugin entry points only, as on Windows. Without it Linux could also share the static data of
+# avisynth_c_loader.hpp between plugins which use the loader. A few weak std:: template functions remain visible, harmless
+set_target_properties(${PluginName} PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+
 # version resource
 if(WIN32)
   enable_language(RC)

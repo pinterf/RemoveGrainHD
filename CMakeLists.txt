@@ -55,8 +55,9 @@ if(MSVC)
   message(FATAL_ERROR "Use RemoveGrainHD.slnx (Visual Studio 2026) for the MSVC and ClangCL builds.")
 else()
   if(ENABLE_INTEL_SIMD AND CMAKE_SIZEOF_VOID_P EQUAL 4)
-    # SSE2 base for 32 bit x86 (x86-64 has it anyway); higher ISA levels are per file or per function
-    add_compile_options(-msse2)
+    # SSE2 base for 32 bit x86 (x86-64 has it anyway); higher ISA levels are per file or per function.
+    # -mfpmath=sse: GCC uses the x87 unit without it, which changes signaling NaNs: not the same output as SIMD
+    add_compile_options(-msse2 -mfpmath=sse)
   endif()
   if(WIN32)
     set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,--enable-stdcall-fixup")
