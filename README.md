@@ -332,7 +332,8 @@ A missing tool (VS 2022, llvm-mingw, macOS SDK, zig) only skips its builds, with
 at the top of the file. Without zig there are no Linux files and no Linux wheels.
 
 The Linux files can come from elsewhere, too: put them into `Linux\x86_64` and `Linux\aarch64` of the release folder, then
-run `make_wheels.py`. They must not need a glibc newer than 2.27, nor libstdc++; the script checks this.
+run `make_wheels.py`. They must not need a glibc newer than 2.27, nor libstdc++ (GCC:
+`-static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL`, on an old enough system); the script checks this.
 
 ### Core test
 

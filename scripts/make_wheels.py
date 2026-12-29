@@ -76,7 +76,8 @@ def check_plugin(path, data, version, tag):
     glibc = re.match(r"manylinux_2_(\d+)_", tag)
     if glibc:
         needed = max(int(v) for v in re.findall(rb"GLIBC_2\.(\d+)", data))
-        if needed > int(glibc.group(1)) or b"GLIBCXX_" in data:
+        # with a digit: a symbol version. A static libstdc++ contains the text GLIBCXX_TUNABLES
+        if needed > int(glibc.group(1)) or re.search(rb"GLIBCXX_\d", data):
             sys.exit("%s: needs glibc 2.%d or libstdc++, not possible for %s" % (path, needed, tag))
 
 
