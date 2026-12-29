@@ -98,8 +98,9 @@
     </h2>
     <ul>
       <li>Color spaces: all planar ones (Y, YUV, YUVA, planar RGB and RGBA, any chroma subsampling), with 8 to 16 bit
-        integer or 32 bit float samples. The alpha plane is copied. YUY2 and packed RGB (RGB24, RGB32, ...) give an error:
-        convert them first, e.g. with ConvertToYV16 or ConvertToPlanarRGB. 16 bit float is not supported.</li>
+        integer, 16 or 32 bit float samples. The alpha plane is copied. YUY2 and packed RGB (RGB24, RGB32, ...) give an error:
+        convert them first, e.g. with ConvertToYV16 or ConvertToPlanarRGB.
+        16 bit float (half; in Avisynth+ from interface V15 on) is processed as 32 bit float, the result is exact.</li>
       <li>For RGB clips the variables with _y belong to the G channel, the ones with _u to B, the ones with _v to R.</li>
       <li>radius, rank and pixels are for all channels, the variables with _y, _u and _v for a single one. There is no
         yradius and no urank for all channels. yradius_y is the same as radius_y if it is not given.</li>
@@ -123,7 +124,8 @@
       <li>Speed in frames per second, one 1920x1080 plane with 8 bits, one thread, AVX2:
         Quantile 1175 (radius 1), 336 (radius 2), 118 (radius 3), 25 (radius 6);
         RemoveGrainHD 930, 278, 138, 42. The other filters have no SIMD version, e.g. SmartMedian: 20 (radius 2).
-        16 bit takes about 2 times as long, 32 bit float 4 to 5 times (SmartMedian: 6 and 9 times).
+        16 bit takes about 2 times as long, 32 bit float 4 to 5 times (SmartMedian: 6 and 9 times),
+        16 bit float more than 32 bit float, because it is converted.
         AVX-512 (i7-11700): Quantile 1510, 434, 160, 36; RemoveGrainHD 1128, 331, 192, 61.
         Raspberry Pi 5, NEON: Quantile 318 (radius 1), 97 (radius 2), 34 (radius 3); RemoveGrainHD 248, 85, 43.</li>
     </ul>
@@ -1754,9 +1756,10 @@ function ControlledSharpen(clip input, float amount)
       <li>
         <strong>Version 0.9</strong> (not released yet) : (pinterf)<br>
         VapourSynth support (API 4, R55 or newer): core.removegrainhd, in the same file<br>
+        16 bit float (half) support, in Avisynth+ (interface V15) and VapourSynth<br>
         Avisynth: C interface instead of C++. Classic Avisynth 2.6 needs LoadCPlugin now<br>
         Frame properties are passed from Avisynth+ 3.7.2 on (64 bit: 3.7.1)<br>
-        The output of the filters has not changed
+        The output of the filters has not changed in the other formats
       </li>
       <li>
         <strong>Version 0.8</strong> (2026.12.28) : (pinterf)<br>

@@ -68,6 +68,9 @@
     <ClInclude Include="rghd_filter.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="rghd_half.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="rghd_core.h">
       <Filter>Header Files</Filter>
     </ClInclude>

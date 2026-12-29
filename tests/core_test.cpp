@@ -8,11 +8,13 @@
 // AddressSanitizer / UBSan run: configure with -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer".
 
 #include "rghd_core.h"
+#include "rghd_half.h"
 #include "rghd_simd.h"
 
 #include <algorithm>
 #include <array>
 #include <cinttypes>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -248,6 +250,37 @@ void test_simd(SimdResult& result, int rounds) {
 
 } // namespace
 
+// 16 bit float: all values, and the rounding between them
+int test_half() {
+  int bad = 0;
+  double previous = -1;
+  for (int h = 0; h <= 0x7c00; ++h) { // 0 to infinity
+    const int exponent = h >> 10, mantissa = h & 0x3ff;
+    // infinity counts as the next value, 65536: the limit of the rounding is 65520
+    const double value = exponent == 0 ? std::ldexp(mantissa, -24) : std::ldexp(1024 + mantissa, exponent - 25);
+    for (const int sign : { 0, 0x8000 }) {
+      const float f = half_to_float((uint16_t)(h | sign));
+      const bool good = h == 0x7c00 ? std::isinf(f) : std::fabs(f) == value;
+      bad += !good || std::signbit(f) != (sign != 0) || float_to_half(f) != (h | sign);
+      if (h == 0)
+        continue;
+      const float middle = (float)((previous + value) / 2); // exact; a tie goes to the even one
+      const auto rounded = [&](float v) { return float_to_half(sign ? -v : v); };
+      bad += rounded(middle) != ((h % 2 ? h - 1 : h) | sign);
+      bad += rounded(std::nextafter(middle, 0.0f)) != ((h - 1) | sign);
+      bad += rounded(std::nextafter(middle, 1e9f)) != (h | sign);
+    }
+    previous = value;
+  }
+  for (int h = 0x7c01; h <= 0x7fff; ++h) // NaN: stays the same, but a quiet one
+    for (const int sign : { 0, 0x8000 }) {
+      const float f = half_to_float((uint16_t)(h | sign));
+      bad += !std::isnan(f) || float_to_half(f) != (h | 0x200 | sign);
+    }
+  bad += float_to_half(1e30f) != 0x7c00 || float_to_half(-1e30f) != 0xfc00 || float_to_half(1e-30f) != 0;
+  return bad;
+}
+
 int main(int argc, char** argv) {
   const int rounds = argc > 1 ? atoi(argv[1]) : 4000;
   if (argc > 2)
@@ -328,6 +361,9 @@ int main(int argc, char** argv) {
     printf("%-14s %d outputs, %d differ from the reference, hash %016" PRIx64 "\n", r.name, r.outputs, r.bad, r.hash);
     bad += r.bad;
   }
+  const int bad_half = test_half();
+  printf("16 bit float   %d conversions are wrong\n", bad_half);
+  bad += bad_half;
   printf(bad ? "FAILED\n" : "OK\n");
   return bad ? 1 : 0;
 }

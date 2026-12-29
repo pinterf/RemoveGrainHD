@@ -3,7 +3,7 @@
 A collection of denoising filters for AviSynth+ (and classic AviSynth 2.6) and VapourSynth by Rainer Wittmann (Kassandro): the median
 type modes of RemoveGrain and Repair for boxes of any size, not only 3x3.
 
-* Formats: all planar ones, 8-16 bit integer and 32 bit float
+* Formats: all planar ones, 8-16 bit integer, 16 and 32 bit float
 * Builds: Windows x86, x64 (also for Windows XP and 7) and ARM64 (`RemoveGrainHD.dll`), Linux x86-64 and aarch64 (`libremovegrainhd.so`),
   macOS arm64 and x86-64 (`libremovegrainhd.dylib`, macOS 11.0 and 10.15 or newer; tested on macOS 15)
 * License: GPL v2 or later
@@ -47,10 +47,11 @@ Note: the DLL of the old v0.5, `RemoveGrainHDS.dll`, must be deleted to avoid a 
 
 ## Formats
 
-* Y, YUV (any chroma subsampling), planar RGB, with or without alpha; 8, 10, 12, 14, 16 bit integer, 32 bit float.
+* Y, YUV (any chroma subsampling), planar RGB, with or without alpha; 8, 10, 12, 14, 16 bit integer, 16 and 32 bit float.
+* 16 bit float (half): in AviSynth+ from interface V15 on. It is processed as 32 bit float, the result is exact.
 * The alpha plane is copied.
 * YUY2 and packed RGB (RGB24, RGB32, ...) give an error. Convert them first, e.g. `ConvertToYV16()` or
-  `ConvertToPlanarRGB()`. 16 bit float is not supported.
+  `ConvertToPlanarRGB()`.
 
 ## AviSynth and VapourSynth
 
@@ -73,7 +74,7 @@ clip = core.removegrainhd.RankRepair(clip, clip2=original, radius=1)
 * Functions, parameters, defaults and output are the same as in AviSynth. The second clip of `SmartMedian2` and `RankRepair`
   is `clip2`. There is no `planar`.
 * RGB: `_y` is G, `_u` is B, `_v` is R, as in AviSynth.
-* 8 to 16 bit integer and 32 bit float, constant format and size. VapourSynth clips have no alpha plane.
+* 8 to 16 bit integer, 16 and 32 bit float, constant format and size. VapourSynth clips have no alpha plane.
 
 ## Functions
 
@@ -225,7 +226,8 @@ Frames per second, one 1920x1080 plane, 8 bit, one thread; in brackets: times th
 | `RemoveGrainHD(radius=3)` | 10 | 43 (4x) |
 
 The speed of the C code depends on the picture, it is much slower on strong noise; the SIMD speed changes less. With SIMD,
-16 bit takes about 2 times as long, 32 bit float 4 to 5 times.
+16 bit takes about 2 times as long, 32 bit float 4 to 5 times. 16 bit float is
+slower than 32 bit float (about 1.5 to 2.5 times the time), because it is converted.
 
 ## Building
 
@@ -255,6 +257,9 @@ cmake --build build\mingw
 ```
 
 For Clang add `-DCMAKE_CXX_COMPILER=clang++`. Output: `build\mingw\RemoveGrainHD\RemoveGrainHD.dll`
+
+The 64 bit DLLs of any compiler work in an AviSynth+ of any compiler. 32 bit: an AviSynth+ which was built with GCC has another
+calling convention (cdecl), it needs a plugin built with `-DCMAKE_CXX_FLAGS=-DAVSC_WIN32_GCC32`. The released DLLs do not work there.
 
 ### Windows on ARM64
 

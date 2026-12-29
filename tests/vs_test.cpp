@@ -5,6 +5,7 @@
 // The program is a small host of both. It loads AviSynth+ and VapourSynth (R55 or newer, API 4) at run time, the same
 // plugin file into both, and gives the same noise to the filters. Checked with random formats and parameters:
 // - every plane is the same as in AviSynth+ (plugin_test checks that one)
+// - 16 bit float: also the same as the 32 bit float output for the same values. AviSynth+ has the format from interface V15 on
 // - the frame properties come from the clip which is filtered
 // - wrong parameters end in an error message
 // Exit code: 0 if everything is right.
@@ -16,6 +17,7 @@
 #include <vapoursynth/VapourSynth4.h>
 
 #include <algorithm>
+#include <cmath>
 #include <condition_variable>
 #include <cstdint>
 #include <cstdio>
@@ -48,19 +50,40 @@ struct Format {
   const char* name; // AviSynth
   VSColorFamily family;
   int bits, sub_w, sub_h;
+  VSSampleType type = stInteger;
+  const char* as_float = nullptr; // 16 bit float: the name of the format with 32 bits
 };
 
 const Format formats[] = {
   { "Y8", cfGray, 8, 0, 0 }, { "YV12", cfYUV, 8, 1, 1 }, { "YV411", cfYUV, 8, 2, 0 }, { "YV16", cfYUV, 8, 1, 0 },
   { "YV24", cfYUV, 8, 0, 0 }, { "RGBP8", cfRGB, 8, 0, 0 }, { "Y10", cfGray, 10, 0, 0 }, { "YUV420P10", cfYUV, 10, 1, 1 },
   { "YUV422P12", cfYUV, 12, 1, 0 }, { "RGBP14", cfRGB, 14, 0, 0 }, { "YUV420P16", cfYUV, 16, 1, 1 }, { "RGBP16", cfRGB, 16, 0, 0 },
-  { "Y32", cfGray, 32, 0, 0 }, { "YUV420PS", cfYUV, 32, 1, 1 }, { "YUV444PS", cfYUV, 32, 0, 0 }, { "RGBPS", cfRGB, 32, 0, 0 },
+  { "Y32", cfGray, 32, 0, 0, stFloat }, { "YUV420PS", cfYUV, 32, 1, 1, stFloat }, { "YUV444PS", cfYUV, 32, 0, 0, stFloat },
+  { "RGBPS", cfRGB, 32, 0, 0, stFloat },
+  // the last ones: 16 bit float
+  { "YH", cfGray, 16, 0, 0, stFloat, "Y32" }, { "YUV420PH", cfYUV, 16, 1, 1, stFloat, "YUV420PS" },
+  { "YUV444PH", cfYUV, 16, 0, 0, stFloat, "YUV444PS" }, { "RGBPH", cfRGB, 16, 0, 0, stFloat, "RGBPS" },
 };
+constexpr int HALF_FORMATS = 4;
+
+// 16 bit float, calculated from the definition of the format, not with the code of the plugin
+float half_value(uint16_t half) {
+  const int exponent = half >> 10 & 31, mantissa = half & 1023;
+  const double value = exponent ? std::ldexp(1024 + mantissa, exponent - 25) : std::ldexp(mantissa, -24);
+  return (float)(half & 0x8000 ? -value : value);
+}
+uint16_t nearest_half(double value) {
+  const double v = std::fabs(value);
+  const int exponent = v < std::ldexp(1, -14) ? -14 : std::ilogb(v);
+  const int mantissa = (int)std::nearbyint(std::ldexp(v, 10 - exponent)); // 2048: carries into the exponent
+  return (uint16_t)((std::signbit(value) ? 0x8000 : 0) + (exponent + 14) * 1024 + mantissa);
+}
 
 struct Source {
   Format format;
   int width, height, frames;
   uint32_t seed;
+  bool half_values = false; // 32 bit float, but only values which 16 bit float has
   int planes() const { return format.family == cfGray ? 1 : 3; }
   int bytes() const { return format.bits == 8 ? 1 : format.bits <= 16 ? 2 : 4; }
   int plane_width(int i) const { return width >> (i ? format.sub_w : 0); }
@@ -83,10 +106,17 @@ void fill(const Source& s, int n, int plane, uint8_t* row, ptrdiff_t pitch) {
       const int v = r % 16 == 0 ? (int)(r >> 16) : std::clamp(x * 600 + y * 400 + (int)(r >> 16) % 12000, 0, 65535);
       if (s.bytes() == 1)
         row[x] = (uint8_t)(v >> 8);
-      else if (s.bytes() == 2)
+      else if (s.format.type == stInteger)
         reinterpret_cast<uint16_t*>(row)[x] = (uint16_t)(v >> (16 - s.format.bits));
-      else
-        reinterpret_cast<float*>(row)[x] = (float)(v - 16384) / 32768.0f;
+      else {
+        float value = (float)(v - 16384) / 32768.0f;
+        if (r % 64 == 1) // tiny ones: denormal in 16 bits
+          value /= 65536.0f;
+        if (s.bytes() == 2)
+          reinterpret_cast<uint16_t*>(row)[x] = nearest_half(value);
+        else
+          reinterpret_cast<float*>(row)[x] = s.half_values ? half_value(nearest_half(value)) : value;
+      }
     }
 }
 
@@ -97,6 +127,18 @@ Bytes plane_bytes(const Source& s, int plane, const uint8_t* row, ptrdiff_t pitc
   for (int y = 0; y < s.plane_height(plane); ++y, row += pitch)
     bytes.insert(bytes.end(), row, row + s.plane_width(plane) * s.bytes());
   return bytes;
+}
+
+// the 32 bit float output in 16 bits
+Bytes to_half(const Bytes& bytes) {
+  Bytes result(bytes.size() / 2);
+  for (size_t i = 0; i < bytes.size() / 4; ++i) {
+    float value;
+    memcpy(&value, &bytes[i * 4], 4);
+    const uint16_t half = nearest_half(value);
+    memcpy(&result[i * 2], &half, 2);
+  }
+  return result;
 }
 
 // ---- AviSynth ----
@@ -149,7 +191,7 @@ void VS_CC vs_source_free(void* data, VSCore*, const VSAPI*) { delete static_cas
 
 VSNode* vs_source(const Source& s) {
   auto* v = new VsSource{ s, {} };
-  vsapi->queryVideoFormat(&v->vi.format, s.format.family, s.format.bits == 32 ? stFloat : stInteger, s.format.bits, s.format.sub_w, s.format.sub_h, core);
+  vsapi->queryVideoFormat(&v->vi.format, s.format.family, s.format.type, s.format.bits, s.format.sub_w, s.format.sub_h, core);
   v->vi.fpsNum = 25;
   v->vi.fpsDen = 1;
   v->vi.width = s.width;
@@ -245,10 +287,11 @@ int value_of(const Values& values, const std::string& name, int default_value) {
 void test_filters(int rounds) {
   const char* const names[] = { "Quantile", "RemoveGrainHD", "SmartMedian", "TemporalRemoveGrainHD", "TemporalSmartMedian",
     "SmartMedian2", "RankRepair" };
-  int outputs[std::size(names)] = {}, processed = 0, undefined = 0;
+  int outputs[std::size(names)] = {}, processed = 0, undefined = 0, halves = 0;
+  const int format_count = (int)std::size(formats) - (avs.has_at_least_v15 ? 0 : HALF_FORMATS);
 
   for (int round = 0; round < rounds; ++round) {
-    const Format& format = formats[random_int(0, (int)std::size(formats) - 1)];
+    const Format& format = formats[random_int(0, format_count - 1)];
     Source a{ format, random_int(4, 60) * 4, random_int(8, 60) * 2, FRAMES, (uint32_t)(rng() % 1000) };
     Source b = a;
     b.seed += 1000;
@@ -281,6 +324,26 @@ void test_filters(int rounds) {
     }
     AVS_Clip* clip = avs.avs_take_clip(value, env);
 
+    // 16 bit float: the same values and the same filter in 32 bits
+    AVS_Clip* float_clip = nullptr;
+    Source float_a = a;
+    if (format.as_float) {
+      float_a.format.name = format.as_float;
+      float_a.format.bits = 32;
+      float_a.half_values = true;
+      Source float_b = float_a;
+      float_b.seed = b.seed;
+      float_b.frames = b.frames;
+      avs_set_source("a", float_a);
+      avs_set_source("b", float_b);
+      AVS_Value float_value = avs_eval(call);
+      if (avs.avs_val_is_clip(float_value))
+        float_clip = avs.avs_take_clip(float_value, env);
+      else
+        report("AviSynth error, 32 bit float", text);
+      avs.avs_release_value(float_value);
+    }
+
     // VapourSynth
     VSNode* node_a = vs_source(a);
     VSNode* node_b = vs_source(b);
@@ -296,6 +359,7 @@ void test_filters(int rounds) {
       for (int n = 0; n < frames; ++n) {
         const VSFrame* frame = all.frames[n];
         AVS_VideoFrame* expected = avs.avs_get_frame(clip, n);
+        AVS_VideoFrame* float_frame = float_clip ? avs.avs_get_frame(float_clip, n) : nullptr;
         if (!frame || !expected)
           report("no frame " + all.error, text);
         else {
@@ -312,26 +376,36 @@ void test_filters(int rounds) {
               continue;
             }
             const int vp = vs_plane(a, i), ap = avs_plane(a, i);
-            if (plane_bytes(a, i, vsapi->getReadPtr(frame, vp), vsapi->getStride(frame, vp)) !=
-              plane_bytes(a, i, avs.avs_get_read_ptr_p(expected, ap), avs.avs_get_pitch_p(expected, ap)))
+            const Bytes output = plane_bytes(a, i, vsapi->getReadPtr(frame, vp), vsapi->getStride(frame, vp));
+            if (output != plane_bytes(a, i, avs.avs_get_read_ptr_p(expected, ap), avs.avs_get_pitch_p(expected, ap)))
               report("frame " + std::to_string(n) + " plane " + std::to_string(i) + " differs", text);
+            if (format.as_float) {
+              ++halves;
+              if (!float_frame || output != to_half(plane_bytes(float_a, i, avs.avs_get_read_ptr_p(float_frame, ap), avs.avs_get_pitch_p(float_frame, ap))))
+                report("frame " + std::to_string(n) + " plane " + std::to_string(i) + " differs from 32 bit float", text);
+            }
             ++processed;
           }
           ++outputs[filter];
         }
         if (expected)
           avs.avs_release_video_frame(expected);
+        if (float_frame)
+          avs.avs_release_video_frame(float_frame);
       }
     }
     vsapi->freeNode(node);
     vsapi->freeNode(node_b);
     vsapi->freeNode(node_a);
+    if (float_clip)
+      avs.avs_release_clip(float_clip);
     avs.avs_release_clip(clip);
     avs.avs_release_value(value);
   }
   for (size_t i = 0; i < std::size(names); ++i)
     printf("%-22s %d frames\n", names[i], outputs[i]);
   printf("%d planes compared to AviSynth, %d undefined ones (negative radius) left out\n", processed, undefined);
+  printf("%d of them 16 bit float, compared to 32 bit float\n", halves);
 }
 
 void test_errors() {

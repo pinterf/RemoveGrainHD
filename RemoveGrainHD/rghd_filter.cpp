@@ -17,6 +17,7 @@
 // http://www.gnu.org/copyleft/gpl.html .
 
 #include "rghd_filter.h"
+#include "rghd_half.h"
 
 #include <algorithm>
 #include <climits>
@@ -142,7 +143,7 @@ public:
   explicit Quantile(const Arguments& args) : Filter(NAME, args, read_params(args, "rank", false, 1, median_rank), false, CURRENT) {
     const Cpu cpu = select_cpu(NAME, args);
     simd = create_simd_filters(*this, params, [&](const PlaneParams& p) {
-      return SimdRankFilter::create_quantile(p.window, info.bits, p.rank, cpu);
+      return SimdRankFilter::create_quantile(p.window, core_bits(), p.rank, cpu);
     });
   }
 };
@@ -219,7 +220,7 @@ public:
   {
     const Cpu cpu = select_cpu(NAME, args);
     simd = create_simd_filters(*this, params, [&](const PlaneParams& p) {
-      return SimdRankFilter::create_rank_limit(p.window, info.bits, p.rank, p.urank, cpu);
+      return SimdRankFilter::create_rank_limit(p.window, core_bits(), p.rank, p.urank, cpu);
     });
   }
 };
@@ -300,8 +301,8 @@ Filter::Filter(const char* name, const Arguments& args, const Params& _params, b
 
   if (!info.is_planar) // AviSynth only
     error("only planar color spaces are allowed, use e.g. ConvertToYV16 or ConvertToPlanarRGB");
-  if (info.is_float && info.bits != 32)
-    error("16 bit float is not supported, use 32 bit float");
+  if (info.is_float && info.bits != 16 && info.bits != 32)
+    error("float samples must have 16 or 32 bits");
   if (!info.is_float && (info.bits < 8 || info.bits > 16)) // VapourSynth only
     error("integer samples must have 8 to 16 bits");
 
@@ -338,6 +339,45 @@ PlaneAction Filter::action(int plane) const {
   if (window.xradius < 0 || window.yradius < 0)
     return PlaneAction::None;
   return window.xradius == 0 || window.yradius == 0 ? PlaneAction::Copy : PlaneAction::Process;
+}
+
+void Filter::process(int plane, const DstPlane& dst, const SourcePlanes& src, int width, int height) const {
+  const Format format{ width, height, core_bits() };
+  if (info.bits == format.bits) {
+    process_plane(plane, dst, src, format, params[plane]);
+    return;
+  }
+
+  // 16 bit float: the whole planes are converted, and the result back. It is exact: the filters select one of the
+  // source pixels, they do not calculate new values. One allocation for all planes, the last one is the output.
+  const auto has_plane = [](const SrcPlane& p) { return p.ptr != nullptr; };
+  const size_t count = std::count_if(src.begin(), src.end(), has_plane) + 1;
+  const ptrdiff_t pitch = ((ptrdiff_t)width * (ptrdiff_t)sizeof(float) + 63) & ~(ptrdiff_t)63;
+  const size_t plane_size = (size_t)pitch * height;
+  const std::unique_ptr<uint8_t[]> buffer(new uint8_t[plane_size * count]); // not initialized
+  uint8_t* next = buffer.get();
+
+  SourcePlanes float_src{};
+  for (size_t i = 0; i < src.size(); ++i) {
+    if (!has_plane(src[i]))
+      continue;
+    float_src[i] = { next, pitch };
+    for (int y = 0; y < height; ++y, next += pitch) {
+      const uint16_t* const s = reinterpret_cast<const uint16_t*>(static_cast<const uint8_t*>(src[i].ptr) + y * src[i].pitch);
+      float* const d = reinterpret_cast<float*>(next);
+      for (int x = 0; x < width; ++x)
+        d[x] = half_to_float(s[x]);
+    }
+  }
+
+  process_plane(plane, { next, pitch }, float_src, format, params[plane]);
+
+  for (int y = 0; y < height; ++y, next += pitch) {
+    const float* const s = reinterpret_cast<const float*>(next);
+    uint16_t* const d = reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(dst.ptr) + y * dst.pitch);
+    for (int x = 0; x < width; ++x)
+      d[x] = float_to_half(s[x]);
+  }
 }
 
 // planar: a dummy parameter, for compatibility with old AviSynth scripts

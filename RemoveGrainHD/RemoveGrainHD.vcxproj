@@ -130,6 +130,7 @@
     <ClInclude Include="rghd_core.h" />
     <ClInclude Include="rghd_cpu.h" />
     <ClInclude Include="rghd_filter.h" />
+    <ClInclude Include="rghd_half.h" />
     <ClInclude Include="rghd_kernels.h" />
     <ClInclude Include="rghd_network.h" />
     <ClInclude Include="rghd_simd.h" />

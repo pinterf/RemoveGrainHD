@@ -129,9 +129,7 @@ public:
   virtual Slot copy_slot(int /*plane*/) const { return base; }
 
   // For the planes with PlaneAction::Process. width, height: of the plane. Can be called from any thread.
-  void process(int plane, const DstPlane& dst, const SourcePlanes& src, int width, int height) const {
-    process_plane(plane, dst, src, Format{ width, height, info.bits }, params[plane]);
-  }
+  void process(int plane, const DstPlane& dst, const SourcePlanes& src, int width, int height) const;
 
 protected:
   ClipInfo info;
@@ -142,6 +140,10 @@ protected:
 
   Filter(const char* name, const Arguments& args, const Params& params, bool temporal, Slot base);
 
+  // Bits per sample inside the filters: 16 bit float is processed as 32 bit float
+  int core_bits() const { return info.is_float ? 32 : info.bits; }
+
+  // format.bits: core_bits()
   virtual void process_plane(int plane, const DstPlane& dst, const SourcePlanes& src, const Format& format,
     const PlaneParams& p) const = 0;
 };
