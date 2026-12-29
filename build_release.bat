@@ -14,11 +14,15 @@ rem                                 (build_arm64_mingw.bat, needs Ninja)
 rem    macOS\universal              macOS arm64 + x86_64 dylib, cross-compiled with the clang of
 rem                                 llvm-mingw, ld64.lld and Apple's MacOSX.sdk
 rem                                 (build_macos.bat, needs Ninja and Python)
+rem    Linux\x86_64, Linux\aarch64  cross-compiled with zig (build_linux_zig.bat, needs Ninja and
+rem                                 "pip install ziglang" or ZIG)
+rem  and packs the x64\ClangCL, macOS and Linux files into Python wheels for VapourSynth
+rem  (scripts\make_wheels.py, needs Python), next to the release folder.
 rem
 rem  Switches, 1 = build (default), 0 = skip; set them before the run,
 rem  e.g. "set BUILD_MACOS=0 && build_release.bat":
-rem    BUILD_CLANG  BUILD_XP  BUILD_ARM64  BUILD_MACOS
-rem  A missing VS 2022, llvm-mingw or macOS tool skips that variant with a warning,
+rem    BUILD_CLANG  BUILD_XP  BUILD_ARM64  BUILD_MACOS  BUILD_LINUX  BUILD_WHEELS
+rem  A missing VS 2022, llvm-mingw, macOS tool or zig skips that variant with a warning,
 rem  unless its switch was set explicitly.
 rem  macOS tools: MACOS_SDK, MACOS_LD (see cmake\toolchains\clang-macos.cmake).
 rem
@@ -26,6 +30,7 @@ rem  Detected, can be overridden from the environment:
 rem    VER         VER_FILEVERSION of RemoveGrainHD\RemoveGrainHD.rc (0,8,0,0 -> 0.8)
 rem    BUILD_DATE  today, YYYYMMDD
 rem  Output: %DEST_ROOT%\<VER>\ and %DEST_ROOT%\RemoveGrainHD-<VER>-<BUILD_DATE>.7z
+rem          %DEST_ROOT%\wheels-<VER>\
 rem          (DEST_ROOT default: build\release)
 rem
 rem  The Visual Studio builds are Rebuilds into the usual project output
@@ -44,10 +49,13 @@ set "SEVENZIP=%ProgramFiles%\7-Zip\7z.exe"
 set "_OVR_XP=%BUILD_XP%"
 set "_OVR_ARM64=%BUILD_ARM64%"
 set "_OVR_MACOS=%BUILD_MACOS%"
+set "_OVR_LINUX=%BUILD_LINUX%"
 if not defined BUILD_CLANG set "BUILD_CLANG=1"
 if not defined BUILD_XP    set "BUILD_XP=1"
 if not defined BUILD_ARM64 set "BUILD_ARM64=1"
 if not defined BUILD_MACOS set "BUILD_MACOS=1"
+if not defined BUILD_LINUX set "BUILD_LINUX=1"
+if not defined BUILD_WHEELS set "BUILD_WHEELS=1"
 
 rem ============================================================
 rem  DETECTION
@@ -125,6 +133,15 @@ if "%BUILD_MACOS%"=="1" if defined MACOS_MISSING (
   echo WARNING: skipping the macOS build, missing: !MACOS_MISSING!
   set "BUILD_MACOS=0"
 )
+if not defined ZIG for /f "delims=" %%Z in ('python -c "import ziglang, os; print(os.path.join(os.path.dirname(ziglang.__file__), 'zig.exe'))" 2^>nul') do set "ZIG=%%Z"
+if "%BUILD_LINUX%"=="1" if not exist "!ZIG!" (
+  if defined _OVR_LINUX (
+    echo ERROR: BUILD_LINUX was set, but zig was not found, "pip install ziglang" or set ZIG
+    goto :fatal_exit
+  )
+  echo WARNING: zig not found ^("pip install ziglang" or set ZIG^), skipping the Linux builds
+  set "BUILD_LINUX=0"
+)
 
 set "DEST=%DEST_ROOT%\%VER%"
 set "ARCHIVE=%DEST_ROOT%\RemoveGrainHD-%VER%-%BUILD_DATE%.7z"
@@ -134,6 +151,7 @@ if "%BUILD_CLANG%"=="1" set /a TOTAL_BUILDS+=2
 if "%BUILD_XP%"=="1"    set /a TOTAL_BUILDS+=2
 if "%BUILD_ARM64%"=="1" set /a TOTAL_BUILDS+=1
 if "%BUILD_MACOS%"=="1" set /a TOTAL_BUILDS+=1
+if "%BUILD_LINUX%"=="1" set /a TOTAL_BUILDS+=1
 set BUILDNUM=0
 
 echo.
@@ -141,7 +159,7 @@ echo ========================================================
 echo  RemoveGrainHD release : %VER%  (%BUILD_DATE%)
 echo  Destination     : %DEST%
 echo  Archive         : %ARCHIVE%
-echo  ClangCL=%BUILD_CLANG%  MSVC_XP=%BUILD_XP%  ARM64=%BUILD_ARM64%  MACOS=%BUILD_MACOS%
+echo  ClangCL=%BUILD_CLANG%  MSVC_XP=%BUILD_XP%  ARM64=%BUILD_ARM64%  MACOS=%BUILD_MACOS%  LINUX=%BUILD_LINUX%  WHEELS=%BUILD_WHEELS%
 echo  VS 2026 MSBuild : !MSBUILD_2026!
 echo  VS 2022 MSBuild : !MSBUILD_2022!
 echo ========================================================
@@ -187,6 +205,17 @@ mkdir "%DEST%\macOS\universal"
 call :copy_file "%SRC%\out\macOS\universal\libremovegrainhd.dylib" "%DEST%\macOS\universal\libremovegrainhd.dylib" || goto :fatal_exit
 :skip_macos
 
+if not "%BUILD_LINUX%"=="1" goto :skip_linux
+set /a BUILDNUM+=1
+echo.
+echo [BUILD %BUILDNUM%/%TOTAL_BUILDS%] Linux x86_64 and aarch64
+call "%SRC%\build_linux_zig.bat" || goto :fatal_exit
+for %%A in (x86_64 aarch64) do (
+  mkdir "%DEST%\Linux\%%A"
+  call :copy_file "%SRC%\out\Linux\%%A\libremovegrainhd.so" "%DEST%\Linux\%%A\libremovegrainhd.so" || goto :fatal_exit
+)
+:skip_linux
+
 rem ============================================================
 rem  DOCUMENTATION
 rem ============================================================
@@ -196,6 +225,16 @@ for %%F in (README.md LICENSE) do (
   call :copy_file "%SRC%\%%F" "%DEST%\%%~nxF" || goto :fatal_exit
 )
 xcopy /e /i /y /q "%SRC%\RemoveGrainHD\documentation" "%DEST%\documentation" > nul || goto :fatal_exit
+
+rem ============================================================
+rem  PYTHON WHEELS (from the files in the release folder)
+rem ============================================================
+if not "%BUILD_WHEELS%"=="1" goto :skip_wheels
+echo.
+echo [WHEELS] %DEST_ROOT%\wheels-%VER%
+if exist "%DEST_ROOT%\wheels-%VER%" rmdir /s /q "%DEST_ROOT%\wheels-%VER%"
+python -I "%SRC%\scripts\make_wheels.py" "%DEST%" "%DEST_ROOT%\wheels-%VER%" || goto :fatal_exit
+:skip_wheels
 
 rem ============================================================
 rem  ARCHIVE (the content of the release folder, without the folder itself)
@@ -218,7 +257,7 @@ echo.
 echo ========================================================
 echo  RELEASE BUILD COMPLETE: %DEST%
 echo ========================================================
-dir /s /b "%DEST%\*.dll" "%DEST%\*.dylib"
+dir /s /b "%DEST%\*.dll" "%DEST%\*.dylib" "%DEST%\*.so"
 endlocal
 exit /b 0
 

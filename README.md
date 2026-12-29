@@ -63,7 +63,14 @@ The same file is a plugin for both.
 * Classic AviSynth 2.6: only `LoadCPlugin("RemoveGrainHD.dll")` works, `LoadPlugin` says "not an AviSynth 2.6 or 2.5 plugin".
 * Frame properties are passed from AviSynth+ 3.7.2 on (64 bit: 3.7.1).
 
-**VapourSynth**: R55 or newer (API 4), namespace `removegrainhd`:
+**VapourSynth**: R55 or newer (API 4), namespace `removegrainhd`. For VapourSynth R74 or newer there are Python wheels
+(Windows x64, macOS, Linux x86-64 and aarch64 with glibc 2.27 or newer), the plugin is then loaded automatically:
+
+```
+pip install vapoursynth_removegrainhd-0.9-py3-none-win_amd64.whl
+```
+
+There is one wheel for all processors: SSE2, AVX2 and AVX-512 are in the same file. Or without a wheel:
 
 ```
 core.std.LoadPlugin("RemoveGrainHD.dll")   # not needed if it is in the plugin folder
@@ -305,10 +312,21 @@ Ninja and Python are needed. The SDK prints the warning "no longer supported by 
 
 Output: `out\macOS\universal\libremovegrainhd.dylib`
 
+### Linux, cross-compiled on Windows
+
+`build_linux_zig.bat` builds the x86-64 and the aarch64 version with [zig](https://ziglang.org) (`pip install ziglang`, or set
+`ZIG`), CMake and Ninja. They work from glibc 2.27 on and do not need libstdc++, a normal build needs the glibc of the machine
+on which it was made.
+
+Output: `out\Linux\x86_64\libremovegrainhd.so`, `out\Linux\aarch64\libremovegrainhd.so`
+
 ### Release
 
-`build_release.bat`: the ClangCL, the v141_xp, the ARM64 and the macOS builds and the documentation into `build\release\<version>\`
-and a .7z archive.
+`build_release.bat`: the ClangCL, the v141_xp, the ARM64, the macOS and the Linux builds and the documentation into
+`build\release\<version>\` and a .7z archive, and the Python wheels into `build\release\wheels-<version>\`.
+
+`python scripts/make_wheels.py <release folder> [output folder]` makes only the wheels. It compiles nothing, it packs the files of the
+release. `tests/wheel_test.py` tests an installed wheel.
 
 ### Core test
 

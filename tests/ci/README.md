@@ -34,6 +34,7 @@ source (`AVS_SOURCE`), natively, for the tests on Apple silicon.
   in `ci-test.yml`): all filters with random formats and parameters, `opt`, `Prefetch`, error messages
 * `tests/vs_test.cpp`: the release dylib in VapourSynth (Python package) and AviSynth+, the output must be the same, 16 bit
   float included (not under Rosetta)
+* `tests/wheel_test.py`: the Python wheel, installed with pip together with VapourSynth
 
 `windows-11-arm`: `core_test` and `plugin_test` with the DLL of the release. There is no VapourSynth for it.
 
