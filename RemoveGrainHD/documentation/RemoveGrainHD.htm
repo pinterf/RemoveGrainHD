@@ -1756,16 +1756,6 @@ function ControlledSharpen(clip input, float amount)
         Add Y8, YV16, YV411, YV24, Planar RGB support
       </li>
       <li>
-        <strong>Version 0.9</strong> (not released yet) : (pinterf)<br>
-        VapourSynth support (API 4, R55 or newer): core.removegrainhd, in the same file; Python wheels for R74 or newer<br>
-        16 bit float (half) support, in Avisynth+ (interface V15) and VapourSynth<br>
-        Avisynth: C interface instead of C++. Classic Avisynth 2.6 needs LoadCPlugin now<br>
-        Frame properties are passed from Avisynth+ 3.7.2 on (64 bit: 3.7.1)<br>
-        Fix: wrong output with a huge radius (over 1.5 billion, with weight over 150 million): over 32767 is an error now<br>
-        Linux builds (x86-64, aarch64; glibc 2.27 or newer)<br>
-        The output of the filters has not changed in the other formats
-      </li>
-      <li>
         <strong>Version 0.8</strong> (2026.12.28) : (pinterf)<br>
         Add 10-16 bit and 32 bit float support, YUV 4:4:0 and 4:1:0<br>
         Quantile, RemoveGrainHD: SSE2, AVX2, AVX-512 and NEON up to radius 6, new parameter "opt"<br>
@@ -1785,6 +1775,17 @@ function ControlledSharpen(clip input, float amount)
         median, 25 the maximum. "urank" is the upper rank (not the U plane), counted from the maximum: urank_y, urank_u, urank_v<br>
         Note: version 0.8 was made with heavy AI assistance (Claude Opus 5.6, Anthropic): bug hunt, rewrite of the core,
         high bit depth, SIMD and NEON code, builds, tests, measurements and documentation. Directed and reviewed by pinterf.
+      </li>
+      <li>
+        <strong>Version 0.9</strong> (2026.12.29) : (pinterf)<br>
+        VapourSynth support (API 4, R55 or newer): core.removegrainhd, in the same file; Python wheels for R74 or newer<br>
+        16 bit float (half) support, in Avisynth+ (interface V15) and VapourSynth<br>
+        Avisynth: C interface instead of C++. Classic Avisynth 2.6 needs LoadCPlugin now<br>
+        Frame properties are passed from Avisynth+ 3.7.2 on (64 bit: 3.7.1)<br>
+        A radius over 32767 gives an error<br>
+        Linux builds (x86-64, aarch64; glibc 2.27 or newer)<br>
+        The output of the filters has not changed in the other formats<br>
+        Note: made with heavy AI assistance as version 0.8
       </li>
     </ul>
   </body>

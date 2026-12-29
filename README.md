@@ -28,7 +28,7 @@ Forum: https://forum.doom9.org/showthread.php?t=129539
 The full documentation, with examples, measurements and the change log, is
 [RemoveGrainHD.htm](RemoveGrainHD/documentation/RemoveGrainHD.htm). This page is a short reference.
 
-Version 0.8 was made with heavy AI assistance (Claude Opus 5.6, Anthropic): bug hunt, rewrite of the core, high bit depth,
+Versions 0.8 and 0.9 were made with heavy AI assistance (Claude Opus 5.6, Anthropic): bug hunt, rewrite of the core, high bit depth,
 SIMD and NEON code, builds, tests, measurements and documentation. Directed and reviewed by pinterf.
 
 Note: the DLL of the old v0.5, `RemoveGrainHDS.dll`, must be deleted to avoid a collision.
@@ -64,13 +64,15 @@ The same file is a plugin for both.
 * Frame properties are passed from AviSynth+ 3.7.2 on (64 bit: 3.7.1).
 
 **VapourSynth**: R55 or newer (API 4), namespace `removegrainhd`. For VapourSynth R74 or newer there are Python wheels
-(Windows x64, macOS, Linux x86-64 and aarch64 with glibc 2.27 or newer), the plugin is then loaded automatically:
+(Windows x64, macOS, Linux x86-64 and aarch64 with glibc 2.27 or newer), the plugin is then loaded automatically. They are
+files of the [GitHub release](https://github.com/pinterf/RemoveGrainHD/releases), not on PyPI: download the one for the system, then e.g.
 
 ```
 pip install vapoursynth_removegrainhd-0.9-py3-none-win_amd64.whl
 ```
 
-There is one wheel for all processors: SSE2, AVX2 and AVX-512 are in the same file. Or without a wheel:
+The wheels work with every Python version for which VapourSynth has a package (R74 and newer: Python 3.12 or newer). There is one
+wheel for all processors: SSE2, AVX2 and AVX-512 are in the same file. Or without a wheel:
 
 ```
 core.std.LoadPlugin("RemoveGrainHD.dll")   # not needed if it is in the plugin folder
